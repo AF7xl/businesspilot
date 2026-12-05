@@ -11,8 +11,7 @@ Future<bool> reviewBusinessTransaction({
 }) async {
   final transactionId = transaction['id'];
   if (transactionId is! String || transactionId.isEmpty ||
-      transaction['status'] != 'pending_review' ||
-      transaction['cancelled'] == true) {
+      transaction['status'] != 'pending_review') {
     _reviewNotice(context, 'This transaction is not eligible for review. Refresh the list.');
     return false;
   }
@@ -24,6 +23,10 @@ Future<bool> reviewBusinessTransaction({
     ),
   );
   if (input == null || !context.mounted) return false;
+  if (input.decision == 'approved' && transaction['cancelled'] == true) {
+    _reviewNotice(context, 'Cancelled transactions cannot be approved.');
+    return false;
+  }
 
   final client = Supabase.instance.client;
   final userId = client.auth.currentUser?.id;
