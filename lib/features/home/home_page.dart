@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'transaction_review_flow.dart';
+import 'pending_review_panel.dart';
 
 enum _Section {
   overview,
@@ -3277,6 +3278,11 @@ class _HomePageState extends State<HomePage> {
         _setupBanner(),
         const SizedBox(height: 25),
         _analyticsSummaryPanel(),
+        const SizedBox(height: 24),
+        PendingReviewPanel(
+          businessId: widget.business['id'] as String,
+          onReview: _reviewDuplicateTransaction,
+        ),
         const SizedBox(height: 24),
         _duplicateWarningsPanel(),
         const SizedBox(height: 24),
