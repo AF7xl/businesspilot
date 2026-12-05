@@ -18,6 +18,11 @@ try {
 if ([string]::IsNullOrWhiteSpace($token)) {
     throw 'No access token was provided.'
 }
+$secureApiKey = Read-Host 'Enter staging Supabase publishable/anon key (hidden)' -AsSecureString
+$apiKeyPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureApiKey)
+try { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($apiKeyPtr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($apiKeyPtr) }
+if ([string]::IsNullOrWhiteSpace($apiKey)) { throw 'No Supabase API key provided.' }
 
 # Validly formatted, intentionally nonexistent identifiers. The confirmation
 # check must happen BEFORE ownership, transaction lookup, or any database write.
@@ -43,7 +48,7 @@ try {
         $responseBody = ''
         try {
             $response = Invoke-WebRequest -Uri $functionUrl -Method Post `
-                -Headers @{ Authorization = "Bearer $token"; apikey = 'not-required-for-handler' } `
+                -Headers @{ Authorization = "Bearer $token"; apikey = $apiKey } `
                 -ContentType 'application/json' `
                 -Body ($body | ConvertTo-Json -Compress) `
                 -UseBasicParsing -ErrorAction Stop
@@ -71,5 +76,7 @@ try {
     Write-Host 'PASS: Both requests were rejected before the write path.'
 } finally {
     $token = $null
+    $apiKey = $null
     $secureToken = $null
+    $secureApiKey = $null
 }
