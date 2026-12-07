@@ -1090,6 +1090,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final currencies=data['currency_totals'] as List;
     final categories=data['categories'] as List;
     final months=data['months'] as List;
+    final dateQuality=data['date_quality'];
+    final suspiciousDates=dateQuality is Map &&
+      dateQuality['suspected_day_month_inversion']==true;
     final history=data['recent_imports'] as List;
     final findings=deriveExpenseFindings(data);
     return Column(
@@ -1204,7 +1207,18 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
           PilotCard(child:Column(
             crossAxisAlignment:CrossAxisAlignment.start,children:[
               const PilotSectionTitle('Spending by month',
-                subtitle:'Compare months with complete records.'),
+                subtitle:'Posted expense dates only; coverage and dates '
+                  'are not independently verified.'),
+              if(suspiciousDates)...[
+                const SizedBox(height:10),
+                const PilotNotice('Date quality warning: these recorded '
+                  'expenses show a possible day/month inversion. '
+                  'Some October purchases may have been stored as '
+                  'February, March or other months. Monthly figures '
+                  'are not reliable until the original Excel dates '
+                  'have been checked and an audited correction approved.',
+                  isError:true),
+              ],
               const SizedBox(height:12),
               for(final item in months.take(36))
                 Padding(padding:const EdgeInsets.symmetric(vertical:8),
