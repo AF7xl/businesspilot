@@ -563,7 +563,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         const SizedBox(height:12),
         ExpansionTile(
           title:const Text('Preview and data quality'),
-          subtitle:const Text('See sample records and missing values'),
+          subtitle:const Text('Blank-cell counts only; these do not confirm that values are valid'),
           initiallyExpanded:false,
           tilePadding:EdgeInsets.zero,
           children:[
@@ -572,7 +572,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
                 child:Row(children:[
                   Expanded(child:Text(columns[i],
                     overflow:TextOverflow.ellipsis)),
-                  Text(missing[i]==0?'Complete':'${missing[i]} missing',
+                  Text(missing[i]==0?'No blanks':'${missing[i]} blank',
                     style:Theme.of(context).textTheme.bodySmall),
                 ])),
             if(columns.length>15)
