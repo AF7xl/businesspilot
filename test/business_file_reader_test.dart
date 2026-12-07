@@ -45,10 +45,9 @@ void main(){
 
   test('rejects worksheet rows with extra fields or suspicious formulas',(){
     const content='A,B,C\n1,2,=SUM(3)\n';
-    final parsed=parseBusinessFile('data.csv',utf8.encode(content));
-    expect(parsed.sheets.length,1);
-    // Existing expense validator still rejects unsupported financial columns.
-    expect(validateExpenseCsv(parsed.sheets.first.rows,
-      autoMapExpenseHeaders(parsed.sheets.first.rows.first)).valid,isFalse);
+    expect(
+      ()=>parseBusinessFile('data.csv',utf8.encode(content)),
+      throwsFormatException,
+    );
   });
 }
