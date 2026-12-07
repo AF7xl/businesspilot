@@ -111,7 +111,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       final grid=readExpenseCsv(decodeExpenseCsv(file.bytes));
       if (!mounted) return;
       setState(() {
-        _filename=file.name;
+        _filename=file!.name;
         _grid=grid;
         _mapping=autoMapExpenseHeaders(grid.first);
         _batchId=_newUuid();
