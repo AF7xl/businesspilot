@@ -464,7 +464,7 @@ class _HomePageState extends State<HomePage> {
         content: Row(children: [
           CircularProgressIndicator(),
           SizedBox(width: 16),
-          Expanded(child: Text('Loading transaction details…')),
+          Expanded(child: Text('Checking these sales…')),
         ]),
       ),
     );
@@ -519,7 +519,7 @@ class _HomePageState extends State<HomePage> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Compare possible matching sales'),
+        title: const Text('Do these sales match?'),
         content: SizedBox(
           width: 690,
           child: SingleChildScrollView(
@@ -527,8 +527,7 @@ class _HomePageState extends State<HomePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Matching details are clues, not proof that the '
-                    'two records are the same sale.'),
+                const Text('These two records look alike. They may still be different sales.'),
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,
@@ -550,8 +549,7 @@ class _HomePageState extends State<HomePage> {
                 Text('Same sale type: '
                     '${comparison['same_type'] == true ? 'Yes' : 'No'}'),
                 const SizedBox(height: 14),
-                const Text('No transaction has been approved, excluded, '
-                    'merged or removed by this comparison.'),
+                const Text('Nothing has changed. You can choose what to do next.'),
               ],
             ),
           ),
@@ -562,18 +560,18 @@ class _HomePageState extends State<HomePage> {
               Navigator.of(dialogContext).pop();
               _reviewDuplicateTransaction(first);
             },
-            child: const Text('Review A'),
+            child: const Text('Check first sale'),
           ),
           TextButton(
             onPressed: _reviewingTransaction ? null : () {
               Navigator.of(dialogContext).pop();
               _reviewDuplicateTransaction(second);
             },
-            child: const Text('Review B'),
+            child: const Text('Check second sale'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close comparison'),
+            child: const Text('Close'),
           ),
         ],
       ),
@@ -677,9 +675,7 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Possible duplicate sales from different data sources, '
-                'based on matching date, amount, currency and sale type. '
-                'These are not confirmed duplicates.',
+            'Two files might include the same sale. Check before counting it twice.',
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
@@ -690,8 +686,7 @@ class _HomePageState extends State<HomePage> {
                 style: const TextStyle(color: Colors.redAccent))
           else if (_duplicateCandidates.isEmpty)
               const Text(
-                'No possible duplicates found in the last 30 days using '
-                    'this basic rule. This does not mean all your data is error-free.',
+                'Nothing looks repeated in the last 30 days. Some problems may still need checking.',
                 style: TextStyle(fontSize: 13, color: AppColors.muted),
               )
             else ...[
@@ -724,7 +719,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Possible matching transactions · '
+                          'These sales might match · '
                               '${_analyticsMoney(row['total_amount'] as num, row['currency'] as String)}',
                           style: const TextStyle(fontSize: 14,
                               fontWeight: FontWeight.w700, color: AppColors.navy),
@@ -737,15 +732,14 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Two unreviewed records may refer to the same transaction. '
-                              'Check both sources before deciding.',
+                          'Check the two records. Are they about the same sale?',
                           style: TextStyle(fontSize: 12, color: AppColors.muted),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: () => _compareDuplicatePair(row),
                           icon: const Icon(Icons.compare_arrows, size: 17),
-                          label: const Text('Compare transactions'),
+                          label: const Text('Compare sales'),
                         ),
                       ],
                     ),
@@ -760,7 +754,7 @@ class _HomePageState extends State<HomePage> {
               ],
           const SizedBox(height: 10),
           const Text(
-            'No records have been automatically changed, combined or removed.',
+            'We have not changed any of these records.',
             style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ],
@@ -916,7 +910,7 @@ class _HomePageState extends State<HomePage> {
               'Pending ${active['pending_review_count']!.toInt()}',
               style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 8),
-          const Text('Only dates with recorded transactions appear. Missing dates are not assumed to be zero.',
+          const Text('We only show days with saved records. Other days may need updating.',
               style: TextStyle(fontSize: 11, color: AppColors.muted)),
         ],
       ),
@@ -954,20 +948,20 @@ class _HomePageState extends State<HomePage> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _analyticsMetric('Approved net sales',
+                _analyticsMetric('Sales after refunds',
                     _analyticsMoney(net, currency),
-                    'Approved, non-cancelled sales less refunds',
+                    'Sales you counted, minus refunds',
                     Icons.payments_outlined),
-                _analyticsMetric('Gross approved sales',
+                _analyticsMetric('Sales before refunds',
                     _analyticsMoney(gross, currency),
                     '$approvedCount approved sale(s)',
                     Icons.shopping_bag_outlined),
-                _analyticsMetric('Approved refunds',
+                _analyticsMetric('Refunds',
                     _analyticsMoney(refunds, currency),
                     '${sum('approved_refunds_count').toInt()} refund(s)',
                     Icons.assignment_return_outlined),
-                _analyticsMetric('Pending review', '$pending',
-                    'Not counted as approved revenue',
+                _analyticsMetric('Waiting for your check', '$pending',
+                    'Not included in sales yet',
                     Icons.rule_outlined),
               ],
             ),
@@ -1066,7 +1060,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted || requestNumber != _productsRequestNumber) return;
       setState(() {
         _productsError =
-        'Unable to load products. Check your session and database permissions, then retry.';
+        'We could not load your products. Check your connection and try again.';
       });
     } finally {
       if (mounted && requestNumber == _productsRequestNumber) {
