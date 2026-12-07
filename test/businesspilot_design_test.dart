@@ -26,7 +26,7 @@ void main() {
   ]) {
     testWidgets('Expense design is readable at ${size.width.toInt()} px',
       (tester) async {
-        await tester.view.physicalSize;
+        
         tester.view.physicalSize=size;
         tester.view.devicePixelRatio=1;
         addTearDown(() {
@@ -57,7 +57,7 @@ void main() {
         await tester.tap(find.text('Choose a file'));
         await tester.pumpAndSettle();
         expect(find.text('2. Check your file'),findsOneWidget);
-        expect(find.textContaining('All 1 rows look good.'),findsOneWidget);
+        expect(find.textContaining('Your 1 row looks good.'),findsOneWidget);
         expect(tester.takeException(),isNull);
       });
   }
