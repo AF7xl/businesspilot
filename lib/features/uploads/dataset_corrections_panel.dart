@@ -16,12 +16,13 @@ typedef DatasetCorrectionSaver = Future<Map<String,dynamic>> Function(
 class DatasetCorrectionsPanel extends StatefulWidget {
   const DatasetCorrectionsPanel({
     super.key,required this.businessId,required this.reviewId,
-    this.loadDetail,this.saveCorrections,
+    this.loadDetail,this.saveCorrections,this.onReviewChanged,
   });
   final String businessId;
   final String reviewId;
   final DatasetDetailLoader? loadDetail;
   final DatasetCorrectionSaver? saveCorrections;
+  final VoidCallback? onReviewChanged;
 
   @override
   State<DatasetCorrectionsPanel> createState()=>_DatasetCorrectionsPanelState();
@@ -135,6 +136,7 @@ class _DatasetCorrectionsPanelState extends State<DatasetCorrectionsPanel> {
         '${result['quarantined_rows']} rows still need correction. '
         'No financial records were posted.');
       await _load();
+      widget.onReviewChanged?.call();
     }catch(_){
       if(mounted)setState(()=>_error='Corrections were not confirmed. '
         'Review saved versions before retrying.');
