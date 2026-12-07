@@ -120,6 +120,28 @@ void main(){
     expect(suggestVatDateCorrection('2026-02-10T25:18:48.000'),isNull);
   });
 
+  test('unrecognized VAT dates expose original text and require manual approval',(){
+    final file=<List<String>>[
+      header,
+      ['unrecognized-date','PETROL','Station','100','5','105','',''],
+      ['not a date','PARKING','Office','20','1','21','',''],
+    ];
+    final pending=prepareVatExpenses(file,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:false);
+    expect(pending.valid,isFalse);
+    expect(pending.dateSuggestions,isEmpty);
+    expect(pending.dateErrors,{2:'unrecognized-date',3:'not a date'});
+    expect(isValidVatDateOverride('2026-02-10'),isTrue);
+    expect(isValidVatDateOverride('2026-02-30'),isFalse);
+    expect(isValidVatDateOverride('not a date'),isFalse);
+    final approved=prepareVatExpenses(file,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:false,
+      dateOverrides:{2:'2026-02-10',3:'2026-02-11'});
+    expect(approved.valid,isTrue);
+    expect(approved.rows.length,2);
+    expect(file[1][0],'unrecognized-date');
+  });
+
   test('currency must be confirmed before the import',(){
     final p=prepareVatExpenses(rows,worksheet:'Sheet1',
       currency:'',includeVatInExpense:true);
