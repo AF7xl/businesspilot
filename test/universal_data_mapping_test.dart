@@ -68,6 +68,42 @@ void main() {
     expect(source.first[1],'-');
   });
 
+  test('Excel VAT calculation tails normalize exactly to four decimals', () {
+    final originals=<List<String>>[
+      ['5.952499999999997','180.00150000000002'],
+      ['2.549999999999998','0.9525000000000001'],
+      ['8.571500000000003','20.002500000000001'],
+    ];
+    final review=reviewMappedRows(['VAT','TOT AMOUNT'],originals,
+      [DataRole.money,DataRole.money],DecimalConvention.dot);
+    expect(review.valid,isTrue);
+    expect(review.normalizedRows,[
+      ['5.9525','180.0015'],
+      ['2.5500','0.9525'],
+      ['8.5715','20.0025'],
+    ]);
+    expect(review.changedCells,6);
+    expect(originals.first.first,'5.952499999999997');
+  });
+
+  test('meaningful fifth decimal remains an explicit correction error', () {
+    final review=reviewMappedRows(['VAT'],[
+      ['5.95251'],['180.00150001'],['-'],
+      ['5.952499999999997'],
+    ],[DataRole.money],DecimalConvention.dot);
+    expect(review.issues.length,3);
+    expect(review.normalizedRows.last.single,'5.9525');
+  });
+
+  test('comma decimal permits tiny Excel tails but not significant digits', () {
+    final review=reviewMappedRows(['VAT'],[
+      ['1.234,4999999999999'],
+      ['1.234,50001'],
+    ],[DataRole.money],DecimalConvention.comma);
+    expect(review.normalizedRows.first.single,'1234.5000');
+    expect(review.issues.length,1);
+  });
+
   test('invalid table shape cannot reach review', () {
     expect(() => reviewMappedRows(['A'], [['1', '2']],
       [DataRole.money], DecimalConvention.dot), throwsFormatException);
