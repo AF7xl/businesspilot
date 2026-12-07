@@ -51,6 +51,28 @@ void main(){
     expect(p.rows,isEmpty);
     expect(p.errors.single,contains('Row 3'));
   });
+  test('an unusual date is suggested but never silently approved',(){
+    final file=rows.map((r)=>List<String>.of(r)).toList();
+    file[2][0]='10/102026';
+    final first=prepareVatExpenses(file,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(first.valid,isFalse);
+    expect(first.dateSuggestions[3],'10/10/2026');
+    expect(first.rows,isEmpty);
+    final reviewed=prepareVatExpenses(file,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true,
+      dateOverrides:{3:'10/10/2026'});
+    expect(reviewed.valid,isTrue);
+    expect(reviewed.rows[1]['date'],'2026-10-10');
+  });
+  test('impossible normalized date cannot pass validation',(){
+    final file=rows.map((r)=>List<String>.of(r)).toList();
+    file[2][0]='2026-02-30';
+    final result=prepareVatExpenses(file,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(result.valid,isFalse);
+  });
+
   test('currency must be confirmed before the import',(){
     final p=prepareVatExpenses(rows,worksheet:'Sheet1',
       currency:'',includeVatInExpense:true);
