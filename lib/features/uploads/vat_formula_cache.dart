@@ -11,7 +11,7 @@ Map<int,Map<int,String>> readVatFormulaCache(
   final archive=ZipDecoder().decodeBytes(workbookBytes);
   final file=archive.findFile('xl/worksheets/sheet$sheetNumber.xml');
   if(file==null)return const {};
-  final bytes=file.readBytes();
+  final bytes=file.content as List<int>;
   final document=XmlDocument.parse(utf8.decode(bytes));
   final result=<int,Map<int,String>>{};
   for(final cell in document.findAllElements('c')){
