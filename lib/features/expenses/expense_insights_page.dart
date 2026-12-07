@@ -50,6 +50,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   bool _vatGross=true;
   VatImportPreview? _vatPreview;
   Map<int,String> _vatDateCorrections={};
+  Map<int,String> _vatManualDateDrafts={};
 
   @override
   void initState() { super.initState(); _refresh(); }
@@ -60,6 +61,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if (oldWidget.businessId != widget.businessId) {
       _grid=null; _parsedUpload=null; _selectedSheet=null;
       _vatCurrency=null;_vatPreview=null;_vatDateCorrections={};
+      _vatManualDateDrafts={};
       _mapping={}; _validation=null; _batchId=null;
       _refresh();
     }
@@ -157,7 +159,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         _batchId=_newUuid();
         _validation=null;
         _vatCurrency=null;_vatPreview=null;_vatGross=true;
-        _vatDateCorrections={};
+        _vatDateCorrections={};_vatManualDateDrafts={};
         _notice='File ready. Check the columns, then check your data.';
       });
       _validate();
@@ -165,7 +167,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       if (!mounted) return;
       setState(() {
         _grid=null;_parsedUpload=null;_selectedSheet=null;
-        _vatCurrency=null;_vatPreview=null;
+        _vatCurrency=null;_vatPreview=null;_vatManualDateDrafts={};
         _mapping={};_validation=null;_batchId=null;
         _error=e is FormatException?e.message:'We could not open this file.';
       });
@@ -365,6 +367,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                 _grid=selected.first.rows;
                 _mapping=autoMapExpenseHeaders(selected.first.rows.first);
                 _validation=null;_vatPreview=null;_vatCurrency=null;
+                _vatDateCorrections={};_vatManualDateDrafts={};
                 _batchId=_newUuid();
               });
               _validate();
@@ -480,6 +483,89 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                   icon:const Icon(Icons.event_available_outlined,size:17),
                   label:Text('Use ${suggestion.value} for row ${suggestion.key}'),
                 )),
+            if(_vatPreview!.dateErrors.isNotEmpty)
+              Padding(
+                padding:const EdgeInsets.only(top:12,bottom:8),
+                child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.start,
+                  children:[
+                    Text('Correct unrecognized dates',
+                      style:Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height:5),
+                    Text('These rows have no safe automatic date suggestion. '
+                      'Check the original Excel DATE cell and enter the '
+                      'correct calendar date manually. No source cells '
+                      'are changed.',
+                      style:Theme.of(context).textTheme.bodySmall),
+                    for(final entry in _vatPreview!.dateErrors.entries)
+                      Padding(padding:const EdgeInsets.only(top:12),
+                        child:Column(
+                          crossAxisAlignment:CrossAxisAlignment.start,
+                          children:[
+                            Text('Row ${entry.key} — original: '
+                              '"${entry.value}"',
+                              style:Theme.of(context).textTheme.bodyMedium),
+                            const SizedBox(height:5),
+                            Wrap(spacing:8,runSpacing:8,
+                              crossAxisAlignment:WrapCrossAlignment.center,
+                              children:[
+                                SizedBox(width:230,child:TextFormField(
+                                  key:ValueKey('vat_manual_date_${entry.key}'),
+                                  initialValue:_vatManualDateDrafts[entry.key]??'',
+                                  decoration:const InputDecoration(
+                                    labelText:'Correct date',
+                                    hintText:'YYYY-MM-DD',
+                                    border:OutlineInputBorder()),
+                                  onChanged:(value)=>
+                                    _vatManualDateDrafts[entry.key]=value,
+                                )),
+                                OutlinedButton.icon(
+                                  onPressed:_working?null:()async{
+                                    final proposed=
+                                      (_vatManualDateDrafts[entry.key]??'').trim();
+                                    if(!isValidVatDateOverride(proposed)){
+                                      setState(()=>_error=
+                                        'Row ${entry.key}: enter a valid '
+                                        'YYYY-MM-DD date from the original file.');
+                                      return;
+                                    }
+                                    final confirmed=await showDialog<bool>(
+                                      context:context,builder:(dialogContext)=>
+                                        AlertDialog(
+                                          title:Text('Confirm row ${entry.key} date?'),
+                                          content:Text('Original source: '
+                                            '"${entry.value}"\\n'
+                                            'Your corrected date: $proposed\\n'
+                                            'Confirm only if it matches the '
+                                            'original business record. This '
+                                            'does not import expenses.'),
+                                          actions:[
+                                            TextButton(
+                                              onPressed:()=>Navigator.pop(
+                                                dialogContext,false),
+                                              child:const Text('Cancel')),
+                                            FilledButton(
+                                              onPressed:()=>Navigator.pop(
+                                                dialogContext,true),
+                                              child:const Text('Confirm date')),
+                                          ],
+                                        ));
+                                    if(confirmed!=true||!mounted)return;
+                                    setState((){
+                                      _vatDateCorrections[entry.key]=proposed;
+                                      _vatManualDateDrafts.remove(entry.key);
+                                    });
+                                    _validate();
+                                  },
+                                  icon:const Icon(Icons.edit_calendar_outlined),
+                                  label:Text('Confirm row ${entry.key}')),
+                              ],
+                            ),
+                          ],
+                        )),
+                  ],
+                ),
+              ),
             if(_vatPreview!.dateSuggestions.length>5)
               Padding(padding:const EdgeInsets.only(top:8,bottom:8),
                 child:Text('Showing 5 individual date suggestions. '
