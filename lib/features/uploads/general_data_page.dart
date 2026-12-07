@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/pilot_ui.dart';
 import '../../core/theme/app_theme.dart';
 import 'business_file_reader.dart';
+import 'universal_data_assessment.dart';
 
 typedef GenericUploadPicker = Future<({String name,List<int> bytes})?> Function();
 typedef GenericDatasetSaver = Future<Map<String,dynamic>> Function(
@@ -247,6 +248,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     if(file==null||sheet==null)return const SizedBox.shrink();
     final columns=sheet.rows.first;
     final rows=sheet.rows.skip(1).toList(growable:false);
+    final assessment=assessDataset(columns,rows);
     final missing=List<int>.generate(columns.length,(index)=>
       rows.where((row)=>row[index].trim().isEmpty).length);
     return PilotCard(child:Column(
@@ -272,6 +274,45 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
           Chip(label:Text('${columns.length} columns')),
           Chip(label:Text('${missing.where((count)=>count>0).length} fields with gaps')),
         ]),
+        const SizedBox(height:12),
+        Container(
+          width:double.infinity,
+          padding:const EdgeInsets.all(15),
+          decoration:BoxDecoration(
+            color:AppColors.softBlue,
+            borderRadius:BorderRadius.circular(14)),
+          child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Detected: ${assessment.kindLabel}',
+                style:Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height:5),
+              Text(assessment.confident
+                ?'Suggested from column names — confirm the file purpose before financial analysis.'
+                :'This file could represent several types of business records. Its purpose is not yet confirmed.',
+                style:Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height:9),
+              Text('Safe to examine now',
+                style:Theme.of(context).textTheme.labelLarge),
+              for(final item in assessment.eligibleAnalyses)
+                Text('• $item',style:Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height:9),
+              Text('Not calculated yet',
+                style:Theme.of(context).textTheme.labelLarge),
+              for(final item in assessment.blockedAnalyses)
+                Text('• $item',style:Theme.of(context).textTheme.bodySmall),
+              if(assessment.issues.isNotEmpty)...[
+                const SizedBox(height:9),
+                Text('Needs review',
+                  style:Theme.of(context).textTheme.labelLarge),
+                for(final issue in assessment.issues.take(8))
+                  Text('• ${issue.message} (${issue.count})',
+                    style:Theme.of(context).textTheme.bodySmall),
+                if(assessment.issues.length>8)
+                  Text('Plus ${assessment.issues.length-8} other checks',
+                    style:Theme.of(context).textTheme.bodySmall),
+              ],
+            ]),
+        ),
         const SizedBox(height:12),
         ExpansionTile(
           title:const Text('Preview and data quality'),
