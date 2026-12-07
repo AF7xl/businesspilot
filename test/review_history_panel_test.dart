@@ -48,7 +48,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Transaction review history'), findsOneWidget);
+    expect(find.text('Your recent decisions'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
     expect(find.textContaining('SALE-TEST-100'), findsOneWidget);
     expect(find.textContaining('Verified with the original POS receipt'),
@@ -71,7 +71,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.textContaining('could not be loaded'), findsOneWidget);
+    expect(find.textContaining('could not show'), findsOneWidget);
     expect(find.text('Approved'), findsNothing);
   });
 
@@ -86,7 +86,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('No review decisions have been recorded yet.'),
+    expect(find.text('You have not reviewed any sales yet.'),
         findsOneWidget);
   });
 
