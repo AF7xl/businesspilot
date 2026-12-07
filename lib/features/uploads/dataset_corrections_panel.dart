@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/pilot_ui.dart';
+import 'safe_dataset_insights.dart';
 
 typedef DatasetDetailLoader = Future<Map<String,dynamic>> Function(String reviewId);
 typedef DatasetCorrectionSaver = Future<Map<String,dynamic>> Function(
@@ -145,6 +146,7 @@ class _DatasetCorrectionsPanelState extends State<DatasetCorrectionsPanel> {
   @override
   Widget build(BuildContext context){
     final detail=_detail;
+    final insights=detail==null?null:SafeDatasetInsights.fromDetail(detail);
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       if(_loading||_saving)const LinearProgressIndicator(minHeight:2),
       if(_error!=null)PilotNotice(_error!,isError:true),
@@ -156,6 +158,25 @@ class _DatasetCorrectionsPanelState extends State<DatasetCorrectionsPanel> {
         const SizedBox(height:7),
         const Text('Edit the flagged cells below. Original upload values are '
           'preserved in the source dataset. No accounting totals will change.'),
+        if(insights!=null)...[
+          const SizedBox(height:10),
+          Text('Available analysis: ${insights.kind} record coverage',
+            style:Theme.of(context).textTheme.titleSmall),
+          Text('${insights.reviewedCount} validated rows, '
+            '${insights.quarantinedCount} excluded pending correction.',
+            style:Theme.of(context).textTheme.bodySmall),
+          if(insights.breakdown.isNotEmpty)...[
+            const SizedBox(height:7),
+            Text('Counts by ${insights.breakdownLabel}',
+              style:Theme.of(context).textTheme.titleSmall),
+            for(final entry in insights.breakdown.entries)
+              Padding(padding:const EdgeInsets.symmetric(vertical:2),
+                child:Text('${entry.key}: ${entry.value} records')),
+          ],
+          const SizedBox(height:6),
+          const Text('Financial totals and cross-file comparisons remain '
+            'unavailable until source-specific reconciliation.'),
+        ],
         const SizedBox(height:12),
         ..._correctionFields(detail),
         const SizedBox(height:12),
