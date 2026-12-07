@@ -755,9 +755,15 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       crossAxisAlignment:CrossAxisAlignment.start,
       children:[
         const SizedBox(height:26),
-        const PilotSectionTitle('Your spending, at a glance',
-          subtitle:'These numbers come from the expenses you added.',
+        const PilotSectionTitle('Recorded spending, at a glance',
+          subtitle:'Only expenses posted to this BusinessPilot workspace.',
           icon:Icons.insights_rounded),
+        const SizedBox(height:10),
+        const PilotNotice('Partial coverage: these amounts include only '
+          'posted BusinessPilot expense records, grouped by currency. '
+          'Uploaded files awaiting accounting approval, external accounting '
+          'systems, banks and POS records may be missing. Do not interpret '
+          'these figures as complete business spending, cash flow or profit.'),
         const SizedBox(height:14),
         if(currencies.isEmpty)
           PilotCard(child:Column(children:[
