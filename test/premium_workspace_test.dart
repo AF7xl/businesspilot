@@ -93,6 +93,7 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.text('Business Profile'),findsOneWidget);
     expect(find.text('Developer diagnostics'),findsNothing);
+    await tester.ensureVisible(find.text('Sign out').last);
     await tester.tap(find.text('Sign out').last);
     await tester.pumpAndSettle();
     expect(signedOut,1);
