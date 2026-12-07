@@ -309,11 +309,11 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   Future<void> _reviewVatOverlap(Map<String,dynamic> match)async{
     final preview=_vatPreview;
     if(preview==null||!preview.valid||_working||
-       match['code']!='possible_within_file_overlap')return;
+       match['code']!='possible_within_file_overlap'){return;}
     final row=match['row'],first=match['matching_source_row'];
     if(row is! int||first is! int||row<2||first<2||
        row>preview.rows.length+1||first>preview.rows.length+1||
-       row==first)return;
+       row==first){return;}
     final result=await showVatOverlapDecisionDialog(context,
       sourceRow:row,matchingRow:first,
       source:preview.rows[row-2],matching:preview.rows[first-2]);
@@ -335,8 +335,10 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
           'Review the saved decision before any separate import approval.');
       }
     }catch(_){
-      if(mounted)setState(()=>_error='Reconciliation decision could not '
-        'be saved. No financial records were posted.');
+      if(mounted){
+        setState(()=>_error='Reconciliation decision could not '
+          'be saved. No financial records were posted.');
+      }
     }finally{
       if(mounted)setState(()=>_working=false);
     }
@@ -347,7 +349,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final batch=_batchId;
     final file=_filename;
     if(preview==null||!preview.valid||batch==null||file==null||
-       _working||!_vatReadyForReviewedImport)return;
+       _working||!_vatReadyForReviewedImport){return;}
     final basis=_vatGross?'gross':'net';
     setState((){_working=true;_error=null;_notice=null;});
     try{
@@ -431,9 +433,11 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       });
       await _refresh(preserveMessage:true);
     }catch(_){
-      if(mounted)setState(()=>_error='The reviewed import was not confirmed. '
-        'Check saved expense history before retrying; never submit a '
-        'different batch to bypass reconciliation.');
+      if(mounted){
+        setState(()=>_error='The reviewed import was not confirmed. '
+          'Check saved expense history before retrying; never submit a '
+          'different batch to bypass reconciliation.');
+      }
     }finally{
       if(mounted)setState(()=>_working=false);
     }
