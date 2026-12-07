@@ -72,6 +72,8 @@ void main() {
       expect(requests,2);
       expect(find.textContaining('Added 2 expenses'),findsOneWidget);
       expect(find.textContaining('145.50'),findsWidgets);
+      expect(find.textContaining('Partial coverage:'),findsOneWidget);
+      expect(find.textContaining('Recorded spending, at a glance'),findsOneWidget);
     },
   );
 
