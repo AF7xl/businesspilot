@@ -56,7 +56,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Needs a quick check'), findsOneWidget);
+    expect(find.text('Transaction Review'), findsOneWidget);
     expect(find.textContaining('TEST-RECEIPT'), findsOneWidget);
     await tester.tap(find.text('Check sale'));
     await tester.pumpAndSettle();
