@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'transaction_review_flow.dart';
+import 'pending_review_panel.dart';
+import 'review_history_panel.dart';
 
 enum _Section {
   overview,
@@ -37,6 +40,8 @@ class _HomePageState extends State<HomePage> {
   String? _doctorError;
   List<Map<String, dynamic>> _duplicateCandidates = [];
   int _doctorRequestId = 0;
+  bool _reviewingTransaction = false;
+  int _reviewHistoryRevision = 0;
   final Map<String, String> _selectedAnalyticsDate = {};
   bool _testingLoyverse = false;
   String? _loyverseTestMessage;
@@ -550,6 +555,20 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         actions: [
+          TextButton(
+            onPressed: _reviewingTransaction ? null : () {
+              Navigator.of(dialogContext).pop();
+              _reviewDuplicateTransaction(first);
+            },
+            child: const Text('Review A'),
+          ),
+          TextButton(
+            onPressed: _reviewingTransaction ? null : () {
+              Navigator.of(dialogContext).pop();
+              _reviewDuplicateTransaction(second);
+            },
+            child: const Text('Review B'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Close comparison'),
@@ -557,6 +576,31 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
+  }
+
+  // Step 044: one review at a time; only the verified backend response
+  // counts as completed. Reload all read-only panels even after uncertainty.
+  Future<void> _reviewDuplicateTransaction(Map<String, dynamic> transaction) async {
+    if (_reviewingTransaction || !mounted) return;
+    final businessId = widget.business['id'];
+    if (businessId is! String || businessId.isEmpty) return;
+    setState(() => _reviewingTransaction = true);
+    try {
+      await reviewBusinessTransaction(
+        context: context,
+        businessId: businessId,
+        transaction: transaction,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _reviewingTransaction = false;
+          _reviewHistoryRevision += 1;
+        });
+        await _loadAnalytics();
+        await _loadDuplicateCandidates();
+      }
+    }
   }
 
   Widget _comparisonTransactionCard(
@@ -3240,7 +3284,17 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 25),
         _analyticsSummaryPanel(),
         const SizedBox(height: 24),
+        PendingReviewPanel(
+          businessId: widget.business['id'] as String,
+          onReview: _reviewDuplicateTransaction,
+        ),
+        const SizedBox(height: 24),
         _duplicateWarningsPanel(),
+        const SizedBox(height: 24),
+        ReviewHistoryPanel(
+          businessId: widget.business['id'] as String,
+          refreshRevision: _reviewHistoryRevision,
+        ),
         const SizedBox(height: 24),
       ],
     );
