@@ -178,7 +178,7 @@ class _HomePageState extends State<HomePage> {
                     child:switch(_page){
                       WorkspacePage.overview=>_overview(),
                       WorkspacePage.data=>DataUploadCenter(
-                        key:ValueKey('upload_${_businessId}'),
+                        key:ValueKey('upload_$_businessId'),
                         businessId:_businessId,
                       ),
                       WorkspacePage.settings=>_settings(),
@@ -574,13 +574,15 @@ class _HomePageState extends State<HomePage> {
             Padding(padding:const EdgeInsets.symmetric(vertical:10),
               child:LayoutBuilder(builder:(context,layout){
                 final narrow=layout.maxWidth<340;
-                if(narrow)return Column(
-                  crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(item.key,style:Theme.of(context).textTheme.bodySmall),
-                    const SizedBox(height:4),
-                    SelectableText(item.value,
-                      style:Theme.of(context).textTheme.titleMedium),
-                  ]);
+                if(narrow) {
+                  return Column(
+                    crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(item.key,style:Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height:4),
+                      SelectableText(item.value,
+                        style:Theme.of(context).textTheme.titleMedium),
+                    ]);
+                }
                 return Row(children:[
                   SizedBox(width:130,child:Text(item.key,
                     style:Theme.of(context).textTheme.bodySmall)),
