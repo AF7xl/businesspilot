@@ -9,6 +9,7 @@ import 'expense_overlap_explanations.dart';
 import 'vat_overlap_decision_dialog.dart';
 import '../uploads/business_file_reader.dart';
 import '../uploads/vat_import.dart';
+import '../uploads/vat_date_pattern_check.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/pilot_ui.dart';
 
@@ -64,6 +65,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   String? _vatCurrency;
   bool _vatGross=true;
   VatImportPreview? _vatPreview;
+  VatDatePatternCheck? get _vatDateWarning=>_vatPreview?.valid==true
+    ?checkVatDatePattern(_vatPreview!.rows):null;
   Map<int,String> _vatDateCorrections={};
   Map<int,String> _vatManualDateDrafts={};
   List<Map<String,dynamic>> _vatOverlapCandidates=[];
@@ -350,6 +353,12 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final file=_filename;
     if(preview==null||!preview.valid||batch==null||file==null||
        _working||!_vatReadyForReviewedImport){return;}
+    if(_vatDateWarning?.suspicious==true){
+      setState(()=>_error='Import blocked: possible day/month date swap. '
+        'Compare the original Excel dates and correct the file first. '
+        'No financial records were posted.');
+      return;
+    }
     final basis=_vatGross?'gross':'net';
     setState((){_working=true;_error=null;_notice=null;});
     try{
@@ -449,6 +458,12 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final filename=_filename;
     final sheet=_selectedSheet;
     if(preview==null||!preview.valid||id==null||filename==null||_working)return;
+    if(_vatDateWarning?.suspicious==true){
+      setState(()=>_error='Import blocked: possible day/month reversal in '
+        'Excel dates. Check the original file and correct dates before '
+        'importing. No financial records were posted.');
+      return;
+    }
     // Preview does not replace the server-side lock-and-check at posting.
     // Fail closed if the data is stale, unauthorized or uncertain.
     final Map<String,dynamic> preflight;
@@ -796,6 +811,19 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               ?'All ${_vatPreview!.rows.length} VAT rows match their totals.'
               :'Some VAT rows need checking. Nothing was saved.',
               isError:!_vatPreview!.valid),
+            if(_vatDateWarning?.suspicious==true)...[
+              const SizedBox(height:10),
+              PilotNotice('Possible day/month date mix-up: '
+                '${_vatDateWarning!.affectedRows} records share day '
+                '${_vatDateWarning!.day} across '
+                '${_vatDateWarning!.months.length} months '
+                '(${_vatDateWarning!.months.join(', ')}). '
+                'For example, 02/10 may mean 2 October rather than '
+                'February 10. Financial import is blocked until you '
+                'verify the source Excel dates and correct the file. '
+                'No automatic date swapping is performed.',
+                isError:true),
+            ],
             if(_vatPreview!.dateSuggestions.length>1)
               Padding(padding:const EdgeInsets.only(top:10),
                 child:OutlinedButton.icon(
@@ -1309,7 +1337,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               Padding(padding:const EdgeInsets.only(top:12),
                 child:OutlinedButton.icon(
                   key:const ValueKey('vat_import_after_reconciliation'),
-                  onPressed:_working?null:_importVatAfterReview,
+                  onPressed:_working||_vatDateWarning?.suspicious==true
+                    ?null:_importVatAfterReview,
                   icon:const Icon(Icons.verified_user_outlined),
                   label:const Text('Review approved import'),
                 )),
