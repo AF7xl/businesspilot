@@ -267,26 +267,39 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
             onChanged:_saving?null:(name)=>setState(()=>_sheet=name),
           ),
         const SizedBox(height:12),
-        Text('${rows.length} rows · ${columns.length} columns',
-          style:Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height:8),
-        for(var i=0;i<min(columns.length,15);i++)
-          Padding(padding:const EdgeInsets.symmetric(vertical:5),
-            child:Row(children:[
-              Expanded(child:Text(columns[i],overflow:TextOverflow.ellipsis)),
-              Text(missing[i]==0?'All rows filled':'${missing[i]} missing',
-                style:Theme.of(context).textTheme.bodySmall),
-            ])),
-        if(columns.length>15)
-          Text('And ${columns.length-15} more columns',
-            style:Theme.of(context).textTheme.bodySmall),
+        Wrap(spacing:9,runSpacing:9,children:[
+          Chip(label:Text('${rows.length} rows')),
+          Chip(label:Text('${columns.length} columns')),
+          Chip(label:Text('${missing.where((count)=>count>0).length} fields with gaps')),
+        ]),
         const SizedBox(height:12),
-        Text('Sample rows',style:Theme.of(context).textTheme.titleMedium),
-        for(final row in rows.take(3))
-          Padding(padding:const EdgeInsets.only(top:5),
-            child:Text(row.take(3).join(' · '),
-              overflow:TextOverflow.ellipsis,
-              style:Theme.of(context).textTheme.bodySmall)),
+        ExpansionTile(
+          title:const Text('Preview and data quality'),
+          subtitle:const Text('See sample records and missing values'),
+          initiallyExpanded:false,
+          tilePadding:EdgeInsets.zero,
+          children:[
+            for(var i=0;i<min(columns.length,15);i++)
+              Padding(padding:const EdgeInsets.symmetric(vertical:6),
+                child:Row(children:[
+                  Expanded(child:Text(columns[i],
+                    overflow:TextOverflow.ellipsis)),
+                  Text(missing[i]==0?'Complete':'${missing[i]} missing',
+                    style:Theme.of(context).textTheme.bodySmall),
+                ])),
+            if(columns.length>15)
+              Text('And ${columns.length-15} more columns',
+                style:Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height:12),
+            Text('Sample rows',style:Theme.of(context).textTheme.titleMedium),
+            for(final row in rows.take(3))
+              Padding(padding:const EdgeInsets.only(top:7),
+                child:Text(row.take(3).join(' · '),
+                  overflow:TextOverflow.ellipsis,
+                  style:Theme.of(context).textTheme.bodySmall)),
+            const SizedBox(height:10),
+          ],
+        ),
         const SizedBox(height:16),
         FilledButton.icon(
           onPressed:_saving?null:_save,
@@ -338,16 +351,29 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
           'from your financial totals.',
         icon:Icons.table_view_outlined),
       const SizedBox(height:14),
-      PilotCard(child:Column(
-        crossAxisAlignment:CrossAxisAlignment.start,children:[
-          const Text('Accepted files: CSV or Excel (.xlsx). '
-            'Up to 100 rows and 1 MB per file.'),
+      PilotCard(child:Padding(
+        padding:const EdgeInsets.symmetric(vertical:12),
+        child:Column(children:[
+          Container(
+            padding:const EdgeInsets.all(13),
+            decoration:const BoxDecoration(
+              color:AppColors.softBlue,shape:BoxShape.circle),
+            child:const Icon(Icons.file_upload_outlined,
+              color:AppColors.blue,size:26),
+          ),
           const SizedBox(height:13),
+          Text('Choose your business file',
+            style:Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height:6),
+          Text('CSV or Excel · up to 100 rows per sheet · 1 MB',
+            textAlign:TextAlign.center,
+            style:Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height:17),
           FilledButton.icon(
             onPressed:_saving||_loading?null:_pick,
             icon:const Icon(Icons.upload_file_outlined,size:18),
             label:const Text('Choose CSV or Excel')),
-        ],
+        ]),
       )),
       if(_loading||_saving)...[
         const SizedBox(height:10),

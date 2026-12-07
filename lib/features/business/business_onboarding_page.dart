@@ -160,14 +160,14 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                       const SizedBox(height: 36),
                       const Text('FIRST, A FEW DETAILS', style: TextStyle(color: AppColors.blue, letterSpacing: 1.3, fontSize: 12, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
-                      Text('Tell us about your business', style: TextStyle(
+                      Text('Create Your Business Workspace', style: TextStyle(
                         color: AppColors.navy,
                         fontSize: narrow ? 27 : 34,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.7,
                       )),
                       const SizedBox(height: 10),
-                      const Text('This helps us show the right numbers and insights for you. You can add your data after this step.',
+                      const Text('A few details help us display your currency, dates and business information correctly.',
                         style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.5)),
                       const SizedBox(height: 27),
                       Container(
@@ -189,7 +189,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                                 Expanded(child: Text('Your business', style: TextStyle(color: AppColors.navy, fontSize: 19, fontWeight: FontWeight.w800))),
                               ]),
                               const SizedBox(height: 7),
-                              const Text('You can change these details later.', style: TextStyle(color: AppColors.muted)),
+                              const Text('Check these details before creating your workspace.', style: TextStyle(color: AppColors.muted)),
                               const SizedBox(height: 28),
                               const Text('Business name', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                               const SizedBox(height: 9),

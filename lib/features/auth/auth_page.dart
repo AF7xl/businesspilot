@@ -114,8 +114,8 @@ class _AuthPageState extends State<AuthPage> {
                               const SizedBox(height: 10),
                               Text(
                                 _login
-                                    ? 'See what matters in your business, all in one place.'
-                                    : 'Your numbers, made simple. Start with your business.',
+                                    ? 'A clear view of your business, in one beautiful workspace.'
+                                    : 'Create your workspace and start with the data you already have.',
                                 style: const TextStyle(fontSize: 15, color: AppColors.muted),
                               ),
                               const SizedBox(height: 34),
@@ -189,10 +189,13 @@ class _AuthPageState extends State<AuthPage> {
                                       ),
                               ),
                               const SizedBox(height: 23),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment:WrapAlignment.center,
+                                crossAxisAlignment:WrapCrossAlignment.center,
+                                spacing:4,
                                 children: [
-                                  Text(_login ? 'New to BusinessPilot?' : 'Already have an account?', style: const TextStyle(color: AppColors.muted)),
+                                  Text(_login ? 'New to BusinessPilot?' : 'Already have an account?',
+                                    style: const TextStyle(color: AppColors.muted)),
                                   TextButton(
                                     onPressed: _loading ? null : _toggleMode,
                                     child: Text(_login ? 'Create account' : 'Sign in'),
@@ -203,7 +206,7 @@ class _AuthPageState extends State<AuthPage> {
                               const Divider(color: AppColors.border),
                               const SizedBox(height: 12),
                               const Text(
-                                'Your business information is private and protected.',
+                                'Your data belongs to your business. Only authorized access is permitted.',
                                 style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5),
                                 textAlign: TextAlign.center,
                               ),
@@ -241,15 +244,17 @@ class _Logo extends StatelessWidget {
           child: const Icon(Icons.insights_rounded, color: Colors.white, size: 24),
         ),
         const SizedBox(width: 12),
-        Text(
+        Flexible(child:Text(
           'BusinessPilot',
+          maxLines:1,
+          overflow:TextOverflow.ellipsis,
           style: TextStyle(
             color: dark ? AppColors.navy : Colors.white,
             fontSize: 21,
             letterSpacing: -0.6,
             fontWeight: FontWeight.w800,
           ),
-        ),
+        )),
       ],
     );
   }

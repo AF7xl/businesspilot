@@ -418,8 +418,28 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               ?'All ${_vatPreview!.rows.length} VAT rows match their totals.'
               :'Some VAT rows need checking. Nothing was saved.',
               isError:!_vatPreview!.valid),
-            for(final e in _vatPreview!.errors.take(8))
-              Text(e,style:const TextStyle(color:AppColors.danger)),
+            if(_vatPreview!.errors.isNotEmpty)
+              ExpansionTile(
+                initiallyExpanded:false,
+                tilePadding:EdgeInsets.zero,
+                title:Text('${_vatPreview!.errors.length} item(s) need review',
+                  style:Theme.of(context).textTheme.titleMedium),
+                subtitle:const Text('Open to see the affected rows'),
+                children:[
+                  for(final e in _vatPreview!.errors.take(20))
+                    Padding(
+                      padding:const EdgeInsets.only(bottom:8),
+                      child:Row(crossAxisAlignment:CrossAxisAlignment.start,
+                        children:[
+                          const Icon(Icons.info_outline_rounded,
+                            color:AppColors.danger,size:16),
+                          const SizedBox(width:8),
+                          Expanded(child:Text(e,
+                            style:Theme.of(context).textTheme.bodySmall)),
+                        ]),
+                    ),
+                ],
+              ),
             for(final suggestion in _vatPreview!.dateSuggestions.entries)
               Padding(padding:const EdgeInsets.only(top:8),
                 child:OutlinedButton.icon(
@@ -491,10 +511,20 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             icon:validation.valid?Icons.check_circle_outline:Icons.info_outline),
           if(validation.errors.isNotEmpty)...[
             const SizedBox(height:8),
-            for(final error in validation.errors.take(8))
-              Padding(padding:const EdgeInsets.only(top:4),
-                child:Text(error,style:const TextStyle(
-                  fontSize:12.5,color:AppColors.danger))),
+            ExpansionTile(
+              initiallyExpanded:false,
+              tilePadding:EdgeInsets.zero,
+              title:Text('${validation.errors.length} issue(s) to review',
+                style:Theme.of(context).textTheme.titleMedium),
+              subtitle:const Text('Open the affected rows'),
+              children:[
+                for(final error in validation.errors.take(20))
+                  Padding(padding:const EdgeInsets.only(bottom:8),
+                    child:Text(error,
+                      style:const TextStyle(
+                        fontSize:12.5,color:AppColors.danger))),
+              ],
+            ),
           ],
           if(validation.valid)...[
             const SizedBox(height:18),
@@ -683,16 +713,40 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     );
   }
 
+  Widget _progressPill(String number,String text,bool active)=>Container(
+    padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+    decoration:BoxDecoration(
+      color:active?AppColors.softBlue:Colors.white,
+      borderRadius:BorderRadius.circular(30),
+      border:Border.all(color:active?AppColors.mint:AppColors.border),
+    ),
+    child:Row(mainAxisSize:MainAxisSize.min,children:[
+      Text(number,style:TextStyle(
+        color:active?AppColors.blue:AppColors.muted,
+        fontWeight:FontWeight.w800,fontSize:12)),
+      const SizedBox(width:7),
+      Text(text,style:TextStyle(
+        color:active?AppColors.navy:AppColors.muted,
+        fontWeight:FontWeight.w600,fontSize:12)),
+    ]),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Expense Analysis',
-        style:Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height:7),
-      Text('Upload CSV or Excel files, check the data, '
-        'then see your spending clearly.',
-        style:Theme.of(context).textTheme.bodyMedium),
-      const SizedBox(height:20),
+      const PilotSectionTitle('Expense Analysis',
+        subtitle:'Import expenses safely and understand where the money goes.',
+        icon:Icons.receipt_long_outlined),
+      const SizedBox(height:18),
+      Row(children:[
+        _progressPill('1', 'Upload',true),
+        const SizedBox(width:8),
+        const Icon(Icons.arrow_forward_ios_rounded,
+          size:12,color:AppColors.muted),
+        const SizedBox(width:8),
+        _progressPill('2','Review',_grid!=null),
+      ]),
+      const SizedBox(height:18),
       PilotCard(child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,
         children:[

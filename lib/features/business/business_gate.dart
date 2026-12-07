@@ -62,7 +62,7 @@ class _BusinessGateState extends State<BusinessGate> {
                           textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
                       const SizedBox(height: 12),
-                      const Text('Check your connection and try again. If this continues, verify the businesses table and its RLS policies.',
+                      const Text('Check your internet connection and try again. Your business information has not been changed.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: AppColors.muted)),
                       const SizedBox(height: 20),
