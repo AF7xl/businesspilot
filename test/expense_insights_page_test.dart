@@ -48,29 +48,29 @@ void main() {
         )),
       )));
       await tester.pumpAndSettle();
-      expect(find.textContaining('No expenses imported'),findsOneWidget);
+      expect(find.textContaining('No expenses here yet'),findsOneWidget);
 
-      await tester.tap(find.text('Choose expense CSV'));
+      await tester.tap(find.text('Choose a file'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('All 2 rows are valid.'),findsOneWidget);
-      expect(find.text('Import all validated expenses'),findsOneWidget);
+      expect(find.textContaining('All 2 rows look good.'),findsOneWidget);
+      expect(find.text('Add these expenses'),findsOneWidget);
 
-      await tester.ensureVisible(find.text('Import all validated expenses'));
-      await tester.tap(find.text('Import all validated expenses'));
+      await tester.ensureVisible(find.text('Add these expenses'));
+      await tester.tap(find.text('Add these expenses'));
       await tester.pumpAndSettle();
-      expect(find.text('Import verified expense records?'),findsOneWidget);
+      expect(find.text('Add these expenses?'),findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(imported,0);
 
-      await tester.ensureVisible(find.text('Import all validated expenses'));
-      await tester.tap(find.text('Import all validated expenses'));
+      await tester.ensureVisible(find.text('Add these expenses'));
+      await tester.tap(find.text('Add these expenses'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Confirm import'));
+      await tester.tap(find.text('Yes, add expenses'));
       await tester.pumpAndSettle();
       expect(imported,2);
       expect(requests,2);
-      expect(find.textContaining('Imported 2 new expense'),findsOneWidget);
+      expect(find.textContaining('Added 2 expenses'),findsOneWidget);
       expect(find.textContaining('145.5'),findsWidgets);
     },
   );
@@ -91,10 +91,10 @@ void main() {
         )),
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Choose expense CSV'));
+      await tester.tap(find.text('Choose a file'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Validation failed.'),findsOneWidget);
-      expect(find.text('Import all validated expenses'),findsNothing);
+      expect(find.textContaining('Some rows need fixing.'),findsOneWidget);
+      expect(find.text('Add these expenses'),findsNothing);
       expect(called,false);
     },
   );
