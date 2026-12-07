@@ -6361,7 +6361,7 @@ class _HomePageState extends State<HomePage> {
               OutlinedButton.icon(
                 onPressed: () => _navigate(_Section.connections),
                 icon: const Icon(Icons.cable_outlined),
-                label: const Text('View data connections'),
+                label: const Text('Go to Data Uploads'),
               ),
               const SizedBox(height: 35),
             ],
@@ -6414,6 +6414,19 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 18),
+        ExpansionTile(
+          title: const Text('Developer diagnostics'),
+          subtitle: const Text('Legacy connection testing tools. '
+              'Not needed to upload business files.'),
+          initiallyExpanded: false,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: _connections(),
+            ),
+          ],
         ),
       ],
     );
