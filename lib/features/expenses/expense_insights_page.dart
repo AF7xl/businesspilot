@@ -242,8 +242,10 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       });
       await _refresh();
     }catch(_){
-      if(mounted)setState(()=>_error='This VAT file could not be confirmed. '
-        'Check saved totals and history before trying again.');
+      if(mounted) {
+        setState(()=>_error='This VAT file could not be confirmed. '
+          'Check saved totals and history before trying again.');
+      }
       await _refresh(preserveMessage:true);
     }finally{if(mounted)setState(()=>_working=false);}
   }
