@@ -152,18 +152,10 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
 /// Suggests only a narrowly recognizable missing-separator typo.
 /// The user MUST confirm the suggestion; never auto-fix financial dates.
 String? suggestVatDateCorrection(String raw){
-  // Excel exports may include an unzoned local timestamp. Do not silently
-  // discard its time component: offer only a user-confirmed date suggestion.
+  // Spreadsheet exports sometimes include a local ISO timestamp. Require
+  // user confirmation before dropping its time (no timezone is inferred).
   final timestamp=RegExp(
-    r'^(\\d{4}-\\d{2}-\\d{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.[0-9]{1,6})?
-  if(m==null)return null;
-  final proposal='${m.group(1)}/${m.group(2)}/${m.group(3)}';
-  try{
-    _normalizeVatDate(proposal);
-    return proposal;
-  }catch(_){return null;}
-}
-)
+    r'^(\d{4}-\d{2}-\d{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]{1,6})?$')
       .firstMatch(raw.trim());
   if(timestamp!=null){
     final hours=int.parse(timestamp.group(2)!);
@@ -174,18 +166,11 @@ String? suggestVatDateCorrection(String raw){
       try{
         _normalizeVatDate(proposed);
         return proposed;
-      }catch(_){/* No suggestion for invalid or future dates. */}
+      }catch(_){/* Do not suggest invalid or future dates. */}
     }
   }
-  final m=RegExp(r'^([0-9]{2})/([0-9]{2})([0-9]{4})
-  if(m==null)return null;
-  final proposal='${m.group(1)}/${m.group(2)}/${m.group(3)}';
-  try{
-    _normalizeVatDate(proposal);
-    return proposal;
-  }catch(_){return null;}
-}
-).firstMatch(raw.trim());
+  final m=RegExp(r'^([0-9]{2})/([0-9]{2})([0-9]{4})$')
+    .firstMatch(raw.trim());
   if(m==null)return null;
   final proposal='${m.group(1)}/${m.group(2)}/${m.group(3)}';
   try{
