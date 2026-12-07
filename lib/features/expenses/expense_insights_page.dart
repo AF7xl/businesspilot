@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'expense_csv.dart';
 import 'expense_findings.dart';
+import 'expense_overlap_explanations.dart';
 import '../uploads/business_file_reader.dart';
 import '../uploads/vat_import.dart';
 import '../../core/theme/app_theme.dart';
@@ -251,8 +252,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             '${overlaps.length} possible overlaps, '
             '${conflicts.length} conflicting IDs. '
             '${rows.isEmpty?'':'Affected source rows: ${rows.join(', ')}. '}'
-            'An owner must reconcile these records against existing '
-            'expenses before any financial posting. Nothing was imported.');
+            '\\n${describeExpenseOverlapCandidates(overlaps,conflicts)}'
+            '\\nCompare these source records with their original '
+            'invoices or receipts. No financial records were imported.');
         }
         return;
       }
@@ -380,7 +382,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             '${overlaps.length} possible overlaps, '
             '${conflicts.length} conflicting IDs. '
             '${affected.isEmpty?'':'Source rows: ${affected.join(', ')}. '}'
-            'Reconcile these against existing expenses first. '
+            '\\n${describeExpenseOverlapCandidates(overlaps,conflicts)}'
+            '\\nCompare the original source receipts before posting. '
             'Nothing was imported.');
         }
         return;
