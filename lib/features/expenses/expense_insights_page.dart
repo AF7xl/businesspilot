@@ -42,9 +42,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool preserveMessage=false}) async {
     if (widget.businessId.isEmpty) return;
-    setState(() { _loading=true; _error=null; });
+    setState(() { _loading=true; if (!preserveMessage) _error=null; });
     try {
       final client=Supabase.instance.client;
       if (client.auth.currentSession==null) throw StateError('Sign in again.');
@@ -165,7 +165,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
           'Refresh insights and import history before retrying. '
           'Do not replace existing IDs with different amounts.';
       });
-      await _refresh();
+      await _refresh(preserveMessage:true);
     } finally { if (mounted) setState(()=>_working=false); }
   }
 
