@@ -54,7 +54,8 @@ void main(){
     await tester.tap(find.text('Revalidate corrections'));
     await tester.pumpAndSettle();
     expect(saves,1);
-    expect(submitted,contains({'row':2,'column':1,'value':'1234.00'}));
+    expect(submitted,contains(predicate<Map<String,dynamic>>((v)=>
+      v['row']==2 && v['column']==1 && v['value']=='1234.00')));
     expect(find.textContaining('2 reviewed rows'),findsOneWidget);
     expect(find.textContaining('All rows passed'),findsOneWidget);
   });
