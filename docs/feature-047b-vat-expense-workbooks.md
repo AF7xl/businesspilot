@@ -11,7 +11,7 @@ This is **not** a general tax-return calculator and does not establish VAT recov
 
 1. Select **Data Uploads > Expense records > Choose a file**. Select the original VAT `.xlsx`.
 2. Confirm the worksheet if more than one exists.
-3. The importer identifies all six VAT columns. Dates support Excel serial numbers, `DD/MM/YYYY`, and `YYYY-MM-DD`, normalized to ISO.
+3. The importer identifies all six VAT columns. Dates support Excel serial numbers, `DD/MM/YYYY`, and `YYYY-MM-DD`, normalized to ISO. If a typo has a plausible unambiguous missing separator, it is **suggested and never automatically applied**; the owner must click to confirm it.
 4. Select the currency explicitly (AED, INR, USD, SAR, EUR, GBP). BusinessPilot **never assumes the currency from location**.
 5. Choose whether the expense used in spending reports is **including VAT** (gross) or **before VAT** (net). The three VAT components are preserved in either case.
 6. Saved numeric formula values in Excel can be read **without executing formulas**. This requires the workbook to contain actual cached results. Any missing/non-numeric formula results are rejected.
@@ -26,7 +26,7 @@ This is **not** a general tax-return calculator and does not establish VAT recov
 
 - `Sheet1` with 67 expense rows and two unused extra columns.
 - 134 Excel formula cells, all with saved numeric cached results in the original file.
-- Excel serial dates and `DD/MM/YYYY` text dates.
+- Excel serial dates and `DD/MM/YYYY` text dates. **Row 42 has `10/102026`, which needs explicit user confirmation of the suggested `10/10/2026`.**
 - File size ~15 KB, within the 1 MB and 100-row feature limits.
 - Before VAT total approximately **19,012.81**; VAT approximately **950.64**; including VAT approximately **19,963.45** (rounded to two decimals for display). These are sample-file reconciliation figures, not yet booked in BusinessPilot.
 - Source currency is not explicitly specified; user must choose and confirm it.
@@ -44,7 +44,7 @@ This is **not** a general tax-return calculator and does not establish VAT recov
 
 1. Update `feature/047-file-upload-center`, run `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, and launch **Staging**.
 2. Select Data Uploads > Expense records. Upload the **original NEWVAT.xlsx**.
-3. Expect a VAT Expense Report, 67 rows, no demand for a receipt ID or prefilled currency, and no raw formula-string errors. If cached data is absent, a clear recalculation/save explanation is appropriate.
+3. Expect a VAT Expense Report, 67 rows, no demand for a receipt ID or prefilled currency, and no raw formula-string errors. If cached data is absent, a clear recalculation/save explanation is appropriate. After selecting currency, verify **row 42** is flagged, choose the suggested **10/10/2026** only if it matches the source, and confirm that all 67 rows then validate.
 4. Select the actual workbook currency and review both expense amount basis choices. Do not assume VAT reclaimability.
 5. Verify the 67-row preview and the three independent amounts against the source: approximately 19,012.81 before VAT, 950.64 VAT, 19,963.45 total.
 6. Tap Import then Cancel: no financial write. Confirm only using **synthetic or explicitly approved staging data**, not real customer/private records.
