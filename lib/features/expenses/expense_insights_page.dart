@@ -5,9 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'expense_csv.dart';
 
+class ExpenseFile {
+  const ExpenseFile(this.name,this.bytes);
+  final String name;
+  final List<int> bytes;
+}
+
+/// Optional dependencies permit widget tests without a real backend.
 class ExpenseInsightsPage extends StatefulWidget {
-  const ExpenseInsightsPage({super.key,required this.businessId});
+  const ExpenseInsightsPage({
+    super.key,required this.businessId,
+    this.insightsLoader,this.fileSelector,this.importer,
+  });
   final String businessId;
+  final Future<Map<String,dynamic>> Function()? insightsLoader;
+  final Future<ExpenseFile?> Function()? fileSelector;
+  final Future<Map<String,dynamic>> Function(String batchId,String filename,
+    List<Map<String,String>> rows)? importer;
 
   @override
   State<ExpenseInsightsPage> createState() => _ExpenseInsightsPageState();
@@ -46,10 +60,15 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if (widget.businessId.isEmpty) return;
     setState(() { _loading=true; if (!preserveMessage) _error=null; });
     try {
-      final client=Supabase.instance.client;
-      if (client.auth.currentSession==null) throw StateError('Sign in again.');
-      final raw=await client.rpc('get_business_expense_insights',
-        params:{'p_business_id':widget.businessId});
+      final dynamic raw;
+      if (widget.insightsLoader != null) {
+        raw=await widget.insightsLoader!();
+      } else {
+        final client=Supabase.instance.client;
+        if (client.auth.currentSession==null) throw StateError('Sign in again.');
+        raw=await client.rpc('get_business_expense_insights',
+          params:{'p_business_id':widget.businessId});
+      }
       if (raw is! Map || raw['success']!=true ||
         raw['read_only']!=true || raw['database_writes']!=0 ||
         raw['currency_totals'] is! List ||
@@ -72,19 +91,26 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if (_working) return;
     setState(() { _error=null; _notice=null; });
     try {
-      final file=await FilePicker.pickFiles(
-        type:FileType.custom,allowedExtensions:['csv'],
-        withData:true,allowMultiple:false);
-      if (file==null || file.files.isEmpty) return;
-      final item=file.files.single;
-      if (item.size==0 || item.size>1024*1024 ||
-          item.bytes==null || item.bytes!.isEmpty) {
+      ExpenseFile? file;
+      if (widget.fileSelector != null) {
+        file=await widget.fileSelector!();
+      } else {
+        final result=await FilePicker.pickFiles(
+          type:FileType.custom,allowedExtensions:['csv'],
+          withData:true,allowMultiple:false);
+        if (result!=null && result.files.isNotEmpty) {
+          final item=result.files.single;
+          if (item.bytes!=null) file=ExpenseFile(item.name,item.bytes!);
+        }
+      }
+      if (file==null) return;
+      if (file.bytes.isEmpty || file.bytes.length>1024*1024) {
         throw const FormatException('Choose a nonempty UTF-8 CSV smaller than 1 MB.');
       }
-      final grid=readExpenseCsv(decodeExpenseCsv(item.bytes!));
+      final grid=readExpenseCsv(decodeExpenseCsv(file.bytes));
       if (!mounted) return;
       setState(() {
-        _filename=item.name;
+        _filename=file.name;
         _grid=grid;
         _mapping=autoMapExpenseHeaders(grid.first);
         _batchId=_newUuid();
@@ -136,14 +162,19 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if (confirm!=true || !mounted) return;
     setState(() { _working=true; _error=null;_notice=null; });
     try {
-      final client=Supabase.instance.client;
-      if (client.auth.currentSession==null) throw StateError('Sign in again.');
-      final result=await client.rpc('import_business_expenses',params:{
-        'p_business_id':widget.businessId,
-        'p_batch_id':batchId,
-        'p_file_name':filename,
-        'p_rows':validation.rows,
-      });
+      final dynamic result;
+      if(widget.importer != null) {
+        result=await widget.importer!(batchId,filename,validation.rows);
+      } else {
+        final client=Supabase.instance.client;
+        if (client.auth.currentSession==null) throw StateError('Sign in again.');
+        result=await client.rpc('import_business_expenses',params:{
+          'p_business_id':widget.businessId,
+          'p_batch_id':batchId,
+          'p_file_name':filename,
+          'p_rows':validation.rows,
+        });
+      }
       if (result is! Map || result['success']!=true ||
           result['batch_id']!=batchId ||
           result['submitted']!=validation.rows.length ||
