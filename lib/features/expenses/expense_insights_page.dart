@@ -441,6 +441,35 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                     ),
                 ],
               ),
+            if(_vatPreview!.dateSuggestions.length>1)
+              Padding(padding:const EdgeInsets.only(top:10),
+                child:OutlinedButton.icon(
+                  onPressed:_working?null:()async{
+                    final suggestions=Map<int,String>.from(
+                      _vatPreview!.dateSuggestions);
+                    final confirmed=await showDialog<bool>(
+                      context:context,builder:(ctx)=>AlertDialog(
+                        title:const Text('Confirm date-only interpretations?'),
+                        content:Text('Use the proposed calendar dates for '
+                          '${suggestions.length} rows? These timestamps '
+                          'contain no confirmed timezone. Only confirm if '
+                          'their displayed dates match your source records. '
+                          'No expense will be imported by this action.'),
+                        actions:[
+                          TextButton(onPressed:()=>Navigator.pop(ctx,false),
+                            child:const Text('Cancel')),
+                          FilledButton(onPressed:()=>Navigator.pop(ctx,true),
+                            child:const Text('Confirm date suggestions')),
+                        ],
+                      ));
+                    if(confirmed!=true||!mounted)return;
+                    setState(()=>_vatDateCorrections.addAll(suggestions));
+                    _validate();
+                  },
+                  icon:const Icon(Icons.event_available_outlined,size:17),
+                  label:Text('Review all ${_vatPreview!.dateSuggestions.length} '
+                    'suggested dates'),
+                )),
             for(final suggestion in _vatPreview!.dateSuggestions.entries)
               Padding(padding:const EdgeInsets.only(top:8),
                 child:OutlinedButton.icon(
