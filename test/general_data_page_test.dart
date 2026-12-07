@@ -113,7 +113,7 @@ void main(){
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose CSV or Excel'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('could not read'),findsOneWidget);
+    expect(find.textContaining('Excel file'),findsOneWidget);
     expect(find.text('Save this data'),findsNothing);
     expect(calls,0);
   });
