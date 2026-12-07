@@ -1,0 +1,4 @@
+Expense ID,Expense Date,Cost,Currency Code,Expense Category,Supplier,Notes
+DEMO-EXP-045-001,2026-12-01,125.50,AED,Materials,Example Supplier,"Fasteners, small tools"
+DEMO-EXP-045-002,2026-12-02,70,AED,Transport,Taxi Company,Delivery transport
+DEMO-EXP-045-003,2026-12-03,250,INR,Office,Office Vendor,Paper and stationery
