@@ -120,8 +120,8 @@ BEGIN
     v_description := nullif(btrim(coalesce(v_item->>'description','')),'');
     IF length(v_id) NOT BETWEEN 1 AND 120
       OR v_id=ANY(v_ids)
-      OR v_date_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}
-      OR v_amount_text !~ '^[0-9]{1,14}([.][0-9]{1,4})?
+      OR v_date_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      OR v_amount_text !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
       OR v_currency !~ '^[A-Z]{3}$'
       OR length(v_category) NOT BETWEEN 1 AND 100
       OR length(coalesce(v_vendor,''))>150
