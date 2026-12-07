@@ -73,6 +73,7 @@ const _semanticNames = <DataRole, List<String>>{
   DataRole.description: ['description', 'details', 'notes', 'remarks'],
   DataRole.money: ['amount', 'total', 'grand_total', 'subtotal', 'net_amount',
     'gross_amount', 'expense_amount', 'sale_amount', 'invoice_amount',
+    'inv_amt', 'tot_amount',
     'quotation_amount', 'quote_amount', 'unit_price', 'price', 'cost', 'vat',
     'tax', 'balance', 'paid_amount'],
   DataRole.quantity: ['qty', 'quantity', 'stock', 'stock_on_hand',
