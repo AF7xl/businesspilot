@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:spreadsheet_decoder/spreadsheet_decoder.dart';
 
 import '../expenses/expense_csv.dart';
+import 'vat_import.dart';
+import 'vat_formula_cache.dart';
 
 /// A selected worksheet is always treated as user-supplied, untrusted data.
 /// Never infer whether a monetary column is sales, payments, profit or tax.
@@ -57,7 +59,9 @@ ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
     throw const FormatException('Choose a workbook with 1 to 15 worksheets.');
   }
   final sheets=<UploadSheet>[];
+  var sheetIndex=0;
   for(final entry in workbook.tables.entries){
+    sheetIndex++;
     final raw=entry.value.rows;
     if(raw.isEmpty)continue;
     if(raw.length>101){
@@ -70,10 +74,6 @@ ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
         final value=_displayCell(cell);
         if(value.length>1000){
           throw const FormatException('A cell contains too much text.');
-        }
-        // Formulas and calculated values are not reliable monetary evidence.
-        if(value.trimLeft().startsWith('=')){
-          throw const FormatException('This file contains formulas. Export calculated values before importing.');
         }
         converted.add(value);
       }
@@ -92,6 +92,26 @@ ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
     }
     final normalized=rows.map((r)=>List<String>.generate(
       width,(i)=>i<r.length?r[i]:'',growable:false)).toList(growable:false);
+    if(isVatWorkbook(normalized)){
+      // Only VAT-specific uploads may read saved numeric formula results.
+      // Dates and financial totals still need explicit reconciliation.
+      final cached=readVatFormulaCache(bytes,sheetIndex);
+      for(final item in cached.entries){
+        final row=item.key;
+        if(row>=normalized.length)continue;
+        for(final cell in item.value.entries){
+          if(cell.key<width)normalized[row][cell.key]=cell.value;
+        }
+      }
+    }
+    for(final row in normalized){
+      for(final value in row){
+        if(value.trimLeft().startsWith('=')){
+          throw const FormatException('A formula has no verified saved value. '
+            'Open the Excel file, recalculate it and save before importing.');
+        }
+      }
+    }
     if(normalized.length>1)sheets.add(UploadSheet(entry.key,normalized));
   }
   if(sheets.isEmpty){
