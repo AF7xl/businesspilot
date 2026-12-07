@@ -162,6 +162,24 @@ void main(){
     expect(find.text('Reviewed Datasets'),findsOneWidget);
   });
 
+  testWidgets('review RPC failure never hides original saved uploads',
+    (tester)async{
+    await tester.pumpWidget(MaterialApp(theme:AppTheme.light,
+      home:Scaffold(body:SingleChildScrollView(
+        child:GeneralDataPage(
+          businessId:'22222222-2222-4222-8222-222222222222',
+          list:()async=>snapshot([dataset()]),
+          reviewList:()async=>throw StateError('RPC unavailable'),
+        ),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('my-data.xlsx'),findsOneWidget);
+    expect(find.textContaining('review history is not available'),
+      findsOneWidget);
+    expect(find.text('Saved Data Files'),findsOneWidget);
+  });
+
   testWidgets('other-data import fits narrow phones', (tester)async{
     tester.view.physicalSize=const Size(360,800);
     tester.view.devicePixelRatio=1;
