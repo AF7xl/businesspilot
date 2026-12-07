@@ -23,6 +23,13 @@ void main(){
           businessId:'11111111-1111-4111-8111-111111111111',
           insightsLoader:()async=>empty(),
           fileSelector:()async=>ExpenseFile('VAT.csv',utf8.encode(vat)),
+          vatPreflight:(rows,basis)async=>{
+            'success':true,'read_only':true,'database_writes':0,
+            'submitted':rows.length,'new_rows':rows.length,
+            'already_posted':0,'possible_overlaps':[],
+            'id_conflicts':[],'requires_manual_review':false,
+            'partial_data':true,
+          },
           vatImporter:(batch,file,rows,basis)async{
             calls++;
             expect(basis,'gross');
@@ -107,6 +114,46 @@ void main(){
     await tester.tap(find.text('Confirm date'));
     await tester.pumpAndSettle();
     expect(find.text('Import VAT expenses'),findsOneWidget);
+  });
+
+  testWidgets('VAT cross-file overlap blocks accounting import',
+    (tester)async{
+    const csv='DATE,EXPENSE,WHERE,INV AMT,VAT,TOT AMOUNT\n'
+      '2026-02-10,PETROL,Station,100,5,105\n';
+    var imported=0;
+    await tester.pumpWidget(MaterialApp(theme:AppTheme.light,
+      home:Scaffold(body:SingleChildScrollView(
+        child:ExpenseInsightsPage(
+          businessId:'11111111-1111-4111-8111-111111111111',
+          insightsLoader:()async=>empty(),
+          fileSelector:()async=>ExpenseFile('VAT.csv',utf8.encode(csv)),
+          vatPreflight:(rows,basis)async=>{
+            'success':true,'read_only':true,'database_writes':0,
+            'submitted':1,'new_rows':1,'already_posted':0,
+            'possible_overlaps':[{'row':2,'code':'possible_cross_file_overlap'}],
+            'id_conflicts':[],'requires_manual_review':true,
+          },
+          vatImporter:(batch,file,rows,basis)async{
+            imported++;
+            return {};
+          },
+        ),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a file'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('vat_currency')));
+    await tester.tap(find.byKey(const ValueKey('vat_currency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AED — UAE dirham').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Import VAT expenses'));
+    await tester.tap(find.text('Import VAT expenses'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Import blocked'),findsOneWidget);
+    expect(find.text('Import VAT expenses?'),findsNothing);
+    expect(imported,0);
   });
 
 }
