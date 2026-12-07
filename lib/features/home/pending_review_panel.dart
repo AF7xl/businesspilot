@@ -158,7 +158,7 @@ class _PendingReviewPanelState extends State<PendingReviewPanel> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Needs a quick check',
+                Text('Transaction Review',
                     style: Theme.of(context).textTheme.titleLarge),
                 OutlinedButton.icon(
                   onPressed: _reviewing || _loading ? null : () => _load(_page),
