@@ -38,7 +38,28 @@ void main(){
       )),
     ));
     await tester.pumpAndSettle();
-    // Use CSV input through the injectable picker, because parser requires the
-    // extension to match actual bytes.
+    await tester.tap(find.text('Choose a file'));
+    await tester.pumpAndSettle();
+    expect(find.text('VAT Expense Report'),findsOneWidget);
+    expect(find.text('Import VAT expenses'),findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('vat_currency')));
+    await tester.tap(find.byKey(const ValueKey('vat_currency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AED — UAE dirham').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Import VAT expenses'),findsOneWidget);
+    await tester.ensureVisible(find.text('Import VAT expenses'));
+    await tester.tap(find.text('Import VAT expenses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import VAT expenses?'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls,0);
+    await tester.ensureVisible(find.text('Import VAT expenses'));
+    await tester.tap(find.text('Import VAT expenses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm import'));
+    await tester.pumpAndSettle();
+    expect(calls,1);
   });
 }
