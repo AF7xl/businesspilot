@@ -201,10 +201,26 @@ class _DatasetCorrectionsPanelState extends State<DatasetCorrectionsPanel> {
       final cells=value['values'];
       if(rowNum is! int || cells is! List || cells.length!=headers.length)continue;
       shown++;
+      final rowIssues=<String>[];
+      final groups=detail['issues'];
+      if(groups is List){
+        for(final group in groups){
+          if(group is! Map || group['row']!=rowNum || group['issues'] is! List)continue;
+          for(final issue in group['issues'] as List){
+            if(issue is Map && issue['message'] is String){
+              rowIssues.add(issue['message'] as String);
+            }
+          }
+        }
+      }
       items.add(Padding(padding:const EdgeInsets.only(bottom:18),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('Row $rowNum — requires review',
             style:Theme.of(context).textTheme.titleSmall),
+          for(final message in rowIssues)
+            Padding(padding:const EdgeInsets.symmetric(vertical:3),
+              child:Text('Needs correction: $message',
+                style:Theme.of(context).textTheme.bodySmall)),
           const SizedBox(height:8),
           for(var j=0;j<headers.length;j++)
             Padding(padding:const EdgeInsets.only(bottom:8),
