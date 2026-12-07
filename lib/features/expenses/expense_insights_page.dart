@@ -21,7 +21,7 @@ class ExpenseInsightsPage extends StatefulWidget {
   const ExpenseInsightsPage({
     super.key,required this.businessId,
     this.insightsLoader,this.fileSelector,this.importer,this.vatImporter,
-    this.vatSummaryLoader,this.vatPreflight,
+    this.vatSummaryLoader,this.vatPreflight,this.expensePreflight,
   });
   final String businessId;
   final Future<Map<String,dynamic>> Function()? insightsLoader;
@@ -34,6 +34,8 @@ class ExpenseInsightsPage extends StatefulWidget {
   /// Read-only, owner-scoped server check, required before a VAT import.
   final Future<Map<String,dynamic>> Function(
     List<Map<String,String>> rows,String basis)? vatPreflight;
+  final Future<Map<String,dynamic>> Function(
+    List<Map<String,String>> rows)? expensePreflight;
 
   @override
   State<ExpenseInsightsPage> createState() => _ExpenseInsightsPageState();
@@ -323,6 +325,22 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     }finally{if(mounted)setState(()=>_working=false);}
   }
 
+  Future<Map<String,dynamic>> _checkExpenseImport(
+      List<Map<String,String>> rows)async{
+    if(widget.expensePreflight!=null){
+      return widget.expensePreflight!(rows);
+    }
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Sign in again');
+    final result=await client.rpc('preview_business_expense_import',params:{
+      'p_business_id':widget.businessId,'p_rows':rows,
+    });
+    if(result is! Map){
+      throw const FormatException('Invalid expense preflight');
+    }
+    return Map<String,dynamic>.from(result);
+  }
+
   Future<void> _import() async {
     final validation=_validation;
     final batchId=_batchId;
@@ -334,14 +352,61 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       batchId==null || filename==null || sourceFileName==null) {
       return;
     }
+    final Map<String,dynamic> preflight;
+    setState((){_working=true;_error=null;_notice=null;});
+    try{
+      preflight=await _checkExpenseImport(validation.rows);
+      if(preflight['success']!=true || preflight['read_only']!=true ||
+        preflight['database_writes']!=0 ||
+        preflight['submitted']!=validation.rows.length ||
+        preflight['new_rows'] is! num ||
+        preflight['already_posted'] is! num ||
+        preflight['possible_overlaps'] is! List ||
+        preflight['id_conflicts'] is! List ||
+        preflight['requires_manual_review'] is! bool){
+        throw const FormatException('Unverified expense preflight');
+      }
+      if(preflight['requires_manual_review']==true){
+        final overlaps=preflight['possible_overlaps'] as List;
+        final conflicts=preflight['id_conflicts'] as List;
+        final affected=<String>{};
+        for(final item in [...overlaps,...conflicts]){
+          if(item is Map && item['row'] is int){
+            affected.add('${item['row']}');
+          }
+        }
+        if(mounted){
+          setState(()=>_error='Expense import blocked for review: '
+            '${overlaps.length} possible overlaps, '
+            '${conflicts.length} conflicting IDs. '
+            '${affected.isEmpty?'':'Source rows: ${affected.join(', ')}. '}'
+            'Reconcile these against existing expenses first. '
+            'Nothing was imported.');
+        }
+        return;
+      }
+    }catch(_){
+      if(mounted){
+        setState(()=>_error='We could not verify these expenses against '
+          'existing posted records. Nothing was imported.');
+      }
+      return;
+    }finally{
+      if(mounted)setState(()=>_working=false);
+    }
+    if(!mounted)return;
     final confirm=await showDialog<bool>(
       context:context,
       builder:(ctx)=>AlertDialog(
         title:const Text('Add these expenses?'),
         content:Text(
-          'We will add ${validation.rows.length} expenses to your business. '
+          '${validation.rows.length} validated rows: '
+          '${preflight['new_rows']} new, '
+          '${preflight['already_posted']} previously posted by ID. '
+          'The check covers posted BusinessPilot expenses only; '
+          'other bank, POS and accounting sources may be missing. '
           'Expenses already saved will not be counted twice. '
-          'If any amount does not match, nothing will be added.'),
+          'If any amount conflicts, nothing will be added.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),
             child:const Text('Cancel')),
