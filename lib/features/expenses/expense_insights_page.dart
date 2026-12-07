@@ -24,7 +24,7 @@ class ExpenseInsightsPage extends StatefulWidget {
     super.key,required this.businessId,
     this.insightsLoader,this.fileSelector,this.importer,this.vatImporter,
     this.vatSummaryLoader,this.vatPreflight,this.expensePreflight,
-    this.vatDecisionSaver,
+    this.vatDecisionSaver,this.vatDecisionLoader,this.vatReviewedImporter,
   });
   final String businessId;
   final Future<Map<String,dynamic>> Function()? insightsLoader;
@@ -42,6 +42,10 @@ class ExpenseInsightsPage extends StatefulWidget {
   final Future<Map<String,dynamic>> Function(
     List<Map<String,String>> rows,String basis,int row,int matchRow,
     String decision,String reason,String? reference)? vatDecisionSaver;
+  final Future<Map<String,dynamic>> Function(
+    List<Map<String,String>> rows,String basis)? vatDecisionLoader;
+  final Future<Map<String,dynamic>> Function(String batchId,String filename,
+    List<Map<String,String>> rows,String basis)? vatReviewedImporter;
 
   @override
   State<ExpenseInsightsPage> createState() => _ExpenseInsightsPageState();
@@ -63,6 +67,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   Map<int,String> _vatDateCorrections={};
   Map<int,String> _vatManualDateDrafts={};
   List<Map<String,dynamic>> _vatOverlapCandidates=[];
+  List<Map<String,dynamic>> _vatSavedDecisions=[];
 
   @override
   void initState() { super.initState(); _refresh(); }
@@ -73,7 +78,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if (oldWidget.businessId != widget.businessId) {
       _grid=null; _parsedUpload=null; _selectedSheet=null;
       _vatCurrency=null;_vatPreview=null;_vatDateCorrections={};
-      _vatManualDateDrafts={};_vatOverlapCandidates=[];
+      _vatManualDateDrafts={};_vatOverlapCandidates=[];_vatSavedDecisions=[];
       _mapping={}; _validation=null; _batchId=null;
       _refresh();
     }
@@ -172,7 +177,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         _validation=null;
         _vatCurrency=null;_vatPreview=null;_vatGross=true;
         _vatDateCorrections={};_vatManualDateDrafts={};
-        _vatOverlapCandidates=[];
+        _vatOverlapCandidates=[];_vatSavedDecisions=[];
         _notice='File ready. Check the columns, then check your data.';
       });
       _validate();
@@ -181,7 +186,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       setState(() {
         _grid=null;_parsedUpload=null;_selectedSheet=null;
         _vatCurrency=null;_vatPreview=null;_vatManualDateDrafts={};
-        _vatOverlapCandidates=[];
+        _vatOverlapCandidates=[];_vatSavedDecisions=[];
         _mapping={};_validation=null;_batchId=null;
         _error=e is FormatException?e.message:'We could not open this file.';
       });
@@ -192,7 +197,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final grid=_grid;
     if (grid==null) return;
     setState(() {
-      _vatOverlapCandidates=[];
+      _vatOverlapCandidates=[];_vatSavedDecisions=[];
       if(isVatWorkbook(grid)) {
         _validation=null;
         _vatPreview=_vatCurrency==null?null:prepareVatExpenses(grid,
@@ -242,6 +247,65 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     return Map<String,dynamic>.from(result);
   }
 
+  Future<Map<String,dynamic>> _loadVatDecisionData(
+    List<Map<String,String>> rows,String basis)async{
+    if(widget.vatDecisionLoader!=null){
+      return widget.vatDecisionLoader!(rows,basis);
+    }
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Sign in again');
+    final data=await client.rpc('get_business_vat_overlap_decisions',params:{
+      'p_business_id':widget.businessId,'p_rows':rows,'p_basis':basis,
+    });
+    if(data is! Map)throw const FormatException('Invalid decisions list');
+    return Map<String,dynamic>.from(data);
+  }
+
+  Future<bool> _refreshVatDecisions(
+    List<Map<String,String>> rows,String basis)async{
+    if(widget.vatPreflight!=null&&widget.vatDecisionLoader==null)return false;
+    try{
+      final data=await _loadVatDecisionData(rows,basis);
+      if(data['success']!=true||data['read_only']!=true||
+        data['database_writes']!=0||data['financial_records_posted']!=0||
+        data['decisions'] is! List) {
+        throw const FormatException('Unverified audit decisions');
+      }
+      final items=<Map<String,dynamic>>[];
+      for(final raw in data['decisions'] as List){
+        if(raw is! Map||raw['source_row'] is! int||
+          raw['matching_source_row'] is! int||raw['decision'] is! String){
+          throw const FormatException('Invalid audit decision');
+        }
+        items.add(Map<String,dynamic>.from(raw));
+      }
+      if(mounted)setState(()=>_vatSavedDecisions=items);
+      return true;
+    }catch(_){
+      if(mounted)setState(()=>_vatSavedDecisions=[]);
+      return false;
+    }
+  }
+
+  bool get _vatReadyForReviewedImport{
+    final pairs=_vatOverlapCandidates;
+    if(pairs.isEmpty||_vatSavedDecisions.isEmpty)return false;
+    for(final p in pairs){
+      if(p['code']!='possible_within_file_overlap')return false;
+      var found=false;
+      for(final d in _vatSavedDecisions){
+        if(d['source_row']==p['row']&&
+          d['matching_source_row']==p['matching_source_row']&&
+          (d['decision']=='separate_purchase'||
+           d['decision']=='confirmed_duplicate')){
+          found=true;break;
+        }
+      }
+      if(!found)return false;
+    }
+    return true;
+  }
+
   Future<void> _reviewVatOverlap(Map<String,dynamic> match)async{
     final preview=_vatPreview;
     if(preview==null||!preview.valid||_working||
@@ -264,10 +328,11 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
          saved['source_row']!=row||saved['matching_source_row']!=first){
         throw const FormatException('Unverified reconciliation decision');
       }
+      await _refreshVatDecisions(preview.rows,_vatGross?'gross':'net');
       if(mounted){
         setState(()=>_notice='Review decision saved for rows $first '
           'and $row: ${saved['decision']}. No expenses were posted. '
-          'Posting remains blocked pending reconciliation approval.');
+          'Review the saved decision before any separate import approval.');
       }
     }catch(_){
       if(mounted)setState(()=>_error='Reconciliation decision could not '
@@ -324,6 +389,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               'invoices or receipts. No financial records were imported.';
           });
         }
+        await _refreshVatDecisions(
+          preview.rows,_vatGross?'gross':'net');
         return;
       }
     }catch(_){
@@ -647,6 +714,14 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                         'row ${candidate['matching_source_row']}'),
                     )),
             ],
+            if(_vatReadyForReviewedImport)
+              Padding(padding:const EdgeInsets.only(top:10),
+                child:OutlinedButton.icon(
+                  key:const ValueKey('vat_import_after_reconciliation'),
+                  onPressed:_working?null:_importVatAfterReview,
+                  icon:const Icon(Icons.verified_user_outlined),
+                  label:const Text('Review approved import'),
+                )),
             if(_vatPreview!.dateSuggestions.length>1)
               Padding(padding:const EdgeInsets.only(top:10),
                 child:OutlinedButton.icon(
