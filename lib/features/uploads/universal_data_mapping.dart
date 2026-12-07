@@ -76,14 +76,14 @@ String? _canonicalDecimal(String input, DecimalConvention convention) {
   String integral;
   String? fraction;
   if (convention == DecimalConvention.dot) {
-    final m = RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\\.([0-9]+))?$')
+    final m = RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\.([0-9]+))?$')
         .firstMatch(unsigned);
     if (m == null) return null;
     final split = unsigned.split('.');
     integral = split.first.replaceAll(',', '');
     fraction = split.length == 2 ? split.last : null;
   } else {
-    final m = RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:\\.[0-9]{3})+)(?:,([0-9]+))?$')
+    final m = RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)(?:,([0-9]+))?$')
         .firstMatch(unsigned);
     if (m == null) return null;
     final split = unsigned.split(',');
