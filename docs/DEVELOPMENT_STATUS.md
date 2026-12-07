@@ -80,3 +80,11 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - Multi-user authenticated HTTP tenant isolation; parallel retries and reconciliation test.
 - Real-world messy VAT workbook validation error diagnosis; real sample data and responsive workflow verification.
 - Confirm Milestone 1 manual acceptance; do not merge PR #6 or deploy to production before acceptance.
+
+## Verified checkpoint — 2026-12-07
+- Latest confirmed **green** Flutter Actions runs on code commit `0976e426` (after fixing the value-based widget test assertion). See GitHub Actions history for this branch; later feature/doc-only commits still require checking their own latest run before final branch sign-off.
+- RLS regression executed in staging under actual `SET LOCAL ROLE authenticated`: owner could read one synthetic correction, unrelated user read zero, authenticated direct INSERT rejected. Entire test transaction rolled back.
+- Staging migration `bp_053_latest_corrections_in_review_history` tested: owner review listing reflects the latest corrected counts and correction ID (two reviewed, zero quarantined in synthetic sample). Test transaction rolled back.
+- `superbase/tests/054_correction_rls_rollback.sql` committed to reproduce owner/non-owner checks.
+- No production changes, no canonical financial postings; category analyses remain safe source counts, not reconciled financial performance.
+- Milestone 2 remains **in progress** until date/timezone/currency semantics, source-type postings and reconciliation, real anonymized sample verification, real authenticated HTTP multi-tenant tests, responsive live walkthrough, and Milestone 1 acceptance gates are met.
