@@ -48,7 +48,7 @@ void main() {
           )),
         ));
         await tester.pumpAndSettle();
-        expect(find.text('Understand your spending'),findsOneWidget);
+        expect(find.text('Expense Analysis'),findsOneWidget);
         expect(find.text('What stands out'),findsOneWidget);
         expect(find.textContaining('125.50'),findsWidgets);
         expect(tester.takeException(),isNull);
