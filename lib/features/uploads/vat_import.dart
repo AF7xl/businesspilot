@@ -4,10 +4,12 @@ import 'package:crypto/crypto.dart';
 /// A verified tax breakdown accompanies the accounting expense amount.
 /// It never decides whether VAT is recoverable or deductible for the owner.
 class VatImportPreview {
-  const VatImportPreview(this.rows,this.errors,this.netTotal,this.taxTotal,this.grossTotal);
+  const VatImportPreview(this.rows,this.errors,this.netTotal,this.taxTotal,this.grossTotal,
+    this.dateSuggestions);
   final List<Map<String,String>> rows;
   final List<String> errors;
   final double netTotal,taxTotal,grossTotal;
+  final Map<int,String> dateSuggestions;
   bool get valid=>errors.isEmpty&&rows.isNotEmpty;
 }
 
@@ -64,13 +66,15 @@ String _amount(String value,String field){
 VatImportPreview prepareVatExpenses(List<List<String>> grid,{
   required String worksheet,required String currency,
   required bool includeVatInExpense,
+  Map<int,String> dateOverrides=const {},
 }){
   final errors=<String>[], result=<Map<String,String>>[];
+  final dateSuggestions=<int,String>{};
   if(!isVatWorkbook(grid)){
-    return VatImportPreview([],['We could not find the six VAT expense columns.'],0,0,0);
+    return VatImportPreview([],['We could not find the six VAT expense columns.'],0,0,0,{});
   }
   if(!RegExp(r'^[A-Z]{3}$').hasMatch(currency)){
-    return VatImportPreview([],['Choose a three-letter currency before importing.'],0,0,0);
+    return VatImportPreview([],['Choose a three-letter currency before importing.'],0,0,0,{});
   }
   final headers=grid.first.map((v)=>v.trim().toUpperCase()).toList();
   final indexes=<String,int>{
@@ -81,7 +85,18 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
     try{
       final r=grid[i];
       String at(String field)=>r[indexes[field]!].trim();
-      final date=_normalizeVatDate(at('date'));
+      final rawDate=at('date');
+      String date;
+      try{
+        date=_normalizeVatDate(dateOverrides[i+1]??rawDate);
+      }on FormatException{
+        final suggestion=suggestVatDateCorrection(rawDate);
+        if(suggestion!=null){
+          dateSuggestions[i+1]=suggestion;
+          throw FormatException('Check the date. It may be $suggestion.');
+        }
+        rethrow;
+      }
       final category=at('category'),vendor=at('vendor');
       if(category.isEmpty||category.length>100) {
         throw const FormatException('The expense description is missing or too long.');
@@ -115,5 +130,17 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
     }
   }
   if(errors.isNotEmpty)result.clear();
-  return VatImportPreview(result,errors,netSum,taxSum,grossSum);
+  return VatImportPreview(result,errors,netSum,taxSum,grossSum,dateSuggestions);
+}
+
+/// Suggests only a narrowly recognizable missing-separator typo.
+/// The user MUST confirm the suggestion; never auto-fix financial dates.
+String? suggestVatDateCorrection(String raw){
+  final m=RegExp(r'^([0-9]{2})/([0-9]{2})([0-9]{4})$').firstMatch(raw.trim());
+  if(m==null)return null;
+  final proposal='${m.group(1)}/${m.group(2)}/${m.group(3)}';
+  try{
+    _normalizeVatDate(proposal);
+    return proposal;
+  }catch(_){return null;}
 }
