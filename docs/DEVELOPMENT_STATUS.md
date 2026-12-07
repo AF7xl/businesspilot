@@ -88,3 +88,12 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - `superbase/tests/054_correction_rls_rollback.sql` committed to reproduce owner/non-owner checks.
 - No production changes, no canonical financial postings; category analyses remain safe source counts, not reconciled financial performance.
 - Milestone 2 remains **in progress** until date/timezone/currency semantics, source-type postings and reconciliation, real anonymized sample verification, real authenticated HTTP multi-tenant tests, responsive live walkthrough, and Milestone 1 acceptance gates are met.
+
+## VAT worksheet generic-preview investigation — 2026-12-07
+- User's screenshots showed a confirmed `expenses` dataset, dot-decimal selection, `56 issues` in the local normalization preview; first 20 visible errors concern `VAT` numeric parsing. `Column7` and `Column8` each showed 67 missing values; `DATE` sample values were ISO timestamps including time. This establishes UI observations, **not the underlying offending VAT cell contents**.
+- Root cause not yet proven: the screenshots did not expose original VAT cell strings. Do not automatically reinterpret dashes, currency symbols, percentages, floating-point noise, or empty cells as zero.
+- Implemented role recognition for `INV AMT` and `TOT AMOUNT` (monetary fields) alongside `VAT` in `universal_data_assessment.dart`.
+- Local mapping issue model now retains original source text, shown in the Data Workspace error panel with row and column. Date timestamp and dedicated VAT reconciliation warnings added; misleading preview-only confirmation copy corrected to explain later reviewed save.
+- Added regression tests verifying VAT headings map to money, and exact invalid VAT values appear in diagnostics without mutating originals. **CI status: pending run for newest commit**.
+- No staging schema/production/financial changes in this VAT diagnostics work.
+- Next required evidence: exact exposed VAT cell values from user's regenerated preview or anonymized original workbook, then choose a provider-specific, verified correction rule plus arithmetic reconciliation tests. Do not mark prior VAT import blocker resolved until the dedicated VAT Expense Report also succeeds.
