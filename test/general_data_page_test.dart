@@ -61,18 +61,18 @@ void main(){
     await tester.tap(find.text('Choose CSV or Excel'));
     await tester.pumpAndSettle();
     expect(find.text('Review Your Data'),findsOneWidget);
-    expect(find.text('Save this data'),findsOneWidget);
+    expect(find.text('Save original data (not cleaned)'),findsOneWidget);
 
-    await tester.ensureVisible(find.text('Save this data'));
-    await tester.tap(find.text('Save this data'));
+    await tester.ensureVisible(find.text('Save original data (not cleaned)'));
+    await tester.tap(find.text('Save original data (not cleaned)'));
     await tester.pumpAndSettle();
     expect(find.text('Save this data?'),findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(saves,0);
 
-    await tester.ensureVisible(find.text('Save this data'));
-    await tester.tap(find.text('Save this data'));
+    await tester.ensureVisible(find.text('Save original data (not cleaned)'));
+    await tester.tap(find.text('Save original data (not cleaned)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save data'));
     await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main(){
     await tester.tap(find.text('Choose CSV or Excel'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Excel file'),findsOneWidget);
-    expect(find.text('Save this data'),findsNothing);
+    expect(find.text('Save original data (not cleaned)'),findsNothing);
     expect(calls,0);
   });
 }
