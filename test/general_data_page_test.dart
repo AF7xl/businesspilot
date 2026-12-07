@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:businesspilot/core/theme/app_theme.dart';
 import 'package:businesspilot/features/uploads/general_data_page.dart';
+import 'package:businesspilot/features/uploads/universal_data_assessment.dart';
+import 'package:businesspilot/features/uploads/universal_data_mapping.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,6 +97,69 @@ void main(){
     await tester.pumpAndSettle();
     expect(deletes,1);
     expect(find.text('No other files saved yet.'),findsOneWidget);
+  });
+
+  testWidgets('confirmed mapping writes a separate review of the original data',
+    (tester)async{
+    var stored=0,reviewed=0;
+    List<DataRole>? receivedRoles;
+    DatasetKind? receivedKind;
+    await tester.pumpWidget(MaterialApp(theme:AppTheme.light,
+      home:Scaffold(body:SingleChildScrollView(
+        child:GeneralDataPage(
+          businessId:'22222222-2222-4222-8222-222222222222',
+          picker:()async=>(name:'expenses.csv',
+            bytes:utf8.encode('Expense ID,Expense Amount,Expense Category\\n'
+              'E001,12.50,Travel')),
+          list:()async=>snapshot([]),
+          reviewList:()async=> {
+            'success':true,'read_only':true,'database_writes':0,
+            'reviews':reviewed==0?[]:[{
+              'id':'11111111-1111-4111-8111-111111111111',
+              'dataset_kind':'expenses','file_name':'expenses.csv',
+              'accepted_rows':1,'quarantined_rows':0,'duplicate_rows':0,
+            }],
+          },
+          save:(file,sheet,headers,rows)async{
+            stored++;
+            expect(rows.single,['E001','12.50','Travel']);
+            return {'success':true,'already_saved':false,
+              'dataset_id':'11111111-1111-4111-8111-111111111111',
+              'row_count':1};
+          },
+          review:(id,kind,decimal,roles)async{
+            reviewed++;
+            receivedRoles=roles;receivedKind=kind;
+            expect(decimal,DecimalConvention.dot);
+            expect(id,'11111111-1111-4111-8111-111111111111');
+            return {'success':true,'already_reviewed':false,
+              'review_id':'22222222-2222-4222-8222-222222222222',
+              'accepted_rows':1,'quarantined_rows':0,'duplicate_rows':0};
+          },
+        ),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose CSV or Excel'));
+    await tester.pumpAndSettle();
+    final selector=find.byKey(const ValueKey('dataset_kind_CSV file'));
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('expenses').last);
+    await tester.pumpAndSettle();
+    final save=find.text('Save original data (not cleaned)');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save data'));
+    await tester.pumpAndSettle();
+    expect(stored,1);
+    expect(reviewed,1);
+    expect(receivedKind,DatasetKind.expenses);
+    expect(receivedRoles,[DataRole.unknown,DataRole.money,DataRole.unknown]);
+    expect(find.textContaining('Mapped review saved'),findsOneWidget);
+    expect(find.text('Reviewed Datasets'),findsOneWidget);
   });
 
   testWidgets('other-data import fits narrow phones', (tester)async{
