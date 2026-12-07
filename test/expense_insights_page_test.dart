@@ -35,6 +35,13 @@ void main() {
             return insights(count:imported);
           },
           fileSelector:() async=>ExpenseFile('test.csv',utf8.encode(csv)),
+          expensePreflight:(rows)async=>{
+            'success':true,'read_only':true,'database_writes':0,
+            'submitted':rows.length,'new_rows':rows.length,
+            'already_posted':0,'possible_overlaps':[],
+            'id_conflicts':[],'requires_manual_review':false,
+            'partial_data':true,
+          },
           importer:(batchId,filename,rows) async {
             expect(batchId,isNotEmpty);
             expect(filename,'test.csv');
@@ -100,4 +107,36 @@ void main() {
       expect(called,false);
     },
   );
+  testWidgets('generic expense preflight blocks possible duplicate file',
+    (tester)async{
+    var importCount=0;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(
+      body:SingleChildScrollView(child:ExpenseInsightsPage(
+        businessId:'11111111-1111-4111-8111-111111111111',
+        insightsLoader:()async=>insights(),
+        fileSelector:()async=>ExpenseFile('test.csv',utf8.encode(csv)),
+        expensePreflight:(rows)async=>{
+          'success':true,'read_only':true,'database_writes':0,
+          'submitted':rows.length,'new_rows':rows.length,
+          'already_posted':0,'requires_manual_review':true,
+          'id_conflicts':[],
+          'possible_overlaps':[{'row':2,'code':'possible_cross_file_overlap'}],
+        },
+        importer:(batchId,filename,rows)async{
+          importCount++;
+          return {};
+        },
+      )),
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a file'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add these expenses'));
+    await tester.tap(find.text('Add these expenses'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Expense import blocked'),findsOneWidget);
+    expect(find.text('Add these expenses?'),findsNothing);
+    expect(importCount,0);
+  });
+
 }
