@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main(){
   const vat='DATE,EXPENSE,WHERE,INV AMT,VAT,TOT AMOUNT,Column7,Column8\n'
     '46063,PETROL,10695,127.22,6.361,133.581,,\n'
-    '31/10/2026,CAR WASH,NAS VILLA,47.62,2.381,50.001,,\n';
+    '10/102026,CAR WASH,NAS VILLA,47.62,2.381,50.001,,\n';
   Map<String,dynamic> empty()=>{
     'success':true,'read_only':true,'database_writes':0,
     'currency_totals':[],'categories':[],'months':[],
@@ -46,6 +46,11 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('vat_currency')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('AED — UAE dirham').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Use 10/10/2026 for row 3'),findsOneWidget);
+    expect(find.text('Import VAT expenses'),findsNothing);
+    await tester.ensureVisible(find.text('Use 10/10/2026 for row 3'));
+    await tester.tap(find.text('Use 10/10/2026 for row 3'));
     await tester.pumpAndSettle();
     expect(find.text('Import VAT expenses'),findsOneWidget);
     await tester.ensureVisible(find.text('Import VAT expenses'));
