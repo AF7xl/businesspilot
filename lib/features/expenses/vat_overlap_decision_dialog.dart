@@ -71,7 +71,7 @@ class _VatOverlapDecisionDialogState extends State<_VatOverlapDecisionDialog> {
                 '${pair.$2['gross_amount']} (VAT ${pair.$2['vat_amount']})')),
           DropdownButtonFormField<String>(
             key:const ValueKey('vat_overlap_decision'),
-            value:_selected,isExpanded:true,
+            initialValue:_selected,isExpanded:true,
             decoration:const InputDecoration(labelText:'Decision'),
             items:const [
               DropdownMenuItem(value:'needs_review',
