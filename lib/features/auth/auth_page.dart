@@ -84,7 +84,7 @@ class _AuthPageState extends State<AuthPage> {
               Expanded(
                 flex: 10,
                 child: Container(
-                  color: Colors.white,
+                  color: AppColors.canvas,
                   child: Center(
                     child: SingleChildScrollView(
                       padding: EdgeInsets.symmetric(
@@ -267,9 +267,9 @@ class _BrandPanel extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF091B4A),
-            Color(0xFF123B91),
-            Color(0xFF2563EB),
+            Color(0xFF10282B),
+            Color(0xFF1F4945),
+            Color(0xFF35695E),
           ],
         ),
       ),
@@ -297,21 +297,20 @@ class _BrandPanel extends StatelessWidget {
                       CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Know your numbers.\n'
+                          'See the big picture.\n'
                               'Grow with confidence.',
                           style: TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 36,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 37,
                             height: 1.2,
                             letterSpacing: -1,
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'One workspace to understand sales, '
-                              'spot opportunities, and make smarter '
-                              'business decisions.',
+                          'Understand your money, spot problems early, '
+                              'and know what to do next. Simple from day one.',
                           style: TextStyle(
                             color: Colors.white.withValues(
                               alpha: 0.80,
@@ -327,7 +326,7 @@ class _BrandPanel extends StatelessWidget {
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(
-                              alpha: 0.11,
+                              alpha: 0.09,
                             ),
                             border: Border.all(
                               color: Colors.white.withValues(
