@@ -1,6 +1,8 @@
 name: BusinessPilot Flutter checks
 
 on:
+  push:
+    branches: [feature/044-transaction-review-ui]
   pull_request:
     branches: [main]
     paths:
