@@ -8,6 +8,7 @@ import '../../core/theme/pilot_ui.dart';
 import '../../core/theme/app_theme.dart';
 import 'business_file_reader.dart';
 import 'universal_data_assessment.dart';
+import 'universal_data_mapping.dart';
 
 typedef GenericUploadPicker = Future<({String name,List<int> bytes})?> Function();
 typedef GenericDatasetSaver = Future<Map<String,dynamic>> Function(
@@ -36,6 +37,9 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
   List<Map<String,dynamic>> _saved=[];
   bool _loading=false, _saving=false;
   String? _error,_notice;
+  DatasetKind? _confirmedKind;
+  DecimalConvention _decimalConvention=DecimalConvention.dot;
+  final Map<int,DataRole> _roles={};
 
   @override
   void initState(){super.initState();_refresh();}
@@ -43,7 +47,10 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
   void didUpdateWidget(covariant GeneralDataPage old){
     super.didUpdateWidget(old);
     if(old.businessId!=widget.businessId){
-      _file=null;_sheet=null;_saved=[];_refresh();
+      _file=null;_sheet=null;_saved=[];
+      _confirmedKind=null;_roles.clear();
+      _decimalConvention=DecimalConvention.dot;
+      _refresh();
     }
   }
 
@@ -135,12 +142,15 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       if(!mounted)return;
       setState((){
         _file=file;_sheet=file.sheets.first.name;
+        _confirmedKind=null;_roles.clear();
+        _decimalConvention=DecimalConvention.dot;
         _error=null;_notice='Check this file before saving it.';
       });
     }catch(e){
       if(!mounted)return;
       setState((){
         _file=null;_sheet=null;
+        _confirmedKind=null;_roles.clear();
         _error=e is FormatException?e.message:
           'We could not open this file. Please try another CSV or Excel file.';
       });
@@ -192,6 +202,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       if(!mounted)return;
       setState((){
         _file=null;_sheet=null;
+        _confirmedKind=null;_roles.clear();
         _notice=result['already_saved']==true
           ?'This data is already saved. Nothing was copied twice.'
           :'Your data has been saved. It is ready for review.';
@@ -249,6 +260,12 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     final columns=sheet.rows.first;
     final rows=sheet.rows.skip(1).toList(growable:false);
     final assessment=assessDataset(columns,rows);
+    final mappedRoles=List<DataRole>.generate(columns.length,
+      (i)=>_roles[i]??assessment.columns[i].role);
+    final mappingValid=validColumnRoles(mappedRoles);
+    final review=mappingValid
+      ?reviewMappedRows(columns,rows,mappedRoles,_decimalConvention)
+      :null;
     final missing=List<int>.generate(columns.length,(index)=>
       rows.where((row)=>row[index].trim().isEmpty).length);
     return PilotCard(child:Column(
@@ -266,7 +283,11 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
               for(final option in file.sheets)
                 DropdownMenuItem(value:option.name,child:Text(option.name)),
             ],
-            onChanged:_saving?null:(name)=>setState(()=>_sheet=name),
+            onChanged:_saving?null:(name)=>setState((){
+              _sheet=name;
+              _confirmedKind=null;_roles.clear();
+              _decimalConvention=DecimalConvention.dot;
+            }),
           ),
         const SizedBox(height:12),
         Wrap(spacing:9,runSpacing:9,children:[
@@ -313,6 +334,107 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
               ],
             ]),
         ),
+        const SizedBox(height:18),
+        Text('Confirm what this file contains',
+          style:Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height:8),
+        DropdownButtonFormField<DatasetKind>(
+          key:ValueKey('dataset_kind_${sheet.name}'),
+          value:_confirmedKind,
+          isExpanded:true,
+          decoration:const InputDecoration(
+            labelText:'Dataset type (your confirmation)',
+            helperText:'Detected type is a suggestion, not a final classification.'),
+          hint:const Text('Choose the record type'),
+          items:[
+            for(final kind in DatasetKind.values)
+              DropdownMenuItem(value:kind,child:Text(kind.name)),
+          ],
+          onChanged:_saving?null:(value)=>setState(()=>_confirmedKind=value),
+        ),
+        const SizedBox(height:12),
+        DropdownButtonFormField<DecimalConvention>(
+          key:ValueKey('decimal_convention_${sheet.name}'),
+          value:_decimalConvention,
+          isExpanded:true,
+          decoration:const InputDecoration(
+            labelText:'Number format (review only)'),
+          items:const [
+            DropdownMenuItem(value:DecimalConvention.dot,
+              child:Text('1,234.50 — dot decimal')),
+            DropdownMenuItem(value:DecimalConvention.comma,
+              child:Text('1.234,50 — comma decimal')),
+          ],
+          onChanged:_saving?null:(value){
+            if(value!=null)setState(()=>_decimalConvention=value);
+          },
+        ),
+        const SizedBox(height:12),
+        ExpansionTile(
+          title:const Text('Review column meanings'),
+          subtitle:const Text('Check suggested roles; nothing is changed in the uploaded file'),
+          tilePadding:EdgeInsets.zero,
+          children:[
+            for(var i=0;i<columns.length;i++)
+              Padding(
+                padding:const EdgeInsets.only(bottom:10),
+                child:Row(children:[
+                  Expanded(flex:2,child:Text(columns[i],
+                    overflow:TextOverflow.ellipsis)),
+                  const SizedBox(width:10),
+                  Expanded(flex:3,child:DropdownButtonFormField<DataRole>(
+                    key:ValueKey('column_role_${sheet.name}_$i'),
+                    value:mappedRoles[i],
+                    isExpanded:true,
+                    decoration:const InputDecoration(isDense:true),
+                    items:[
+                      for(final role in DataRole.values)
+                        DropdownMenuItem(value:role,
+                          child:Text(role.name)),
+                    ],
+                    onChanged:_saving?null:(value){
+                      if(value!=null)setState(()=>_roles[i]=value);
+                    },
+                  )),
+                ]),
+              ),
+          ],
+        ),
+        const SizedBox(height:10),
+        PilotNotice(_confirmedKind==null
+          ?'Select a dataset type to confirm its meaning. This does not post financial records.'
+          :'Confirmed locally: ${_confirmedKind!.name}. This selection is only a preview and is not yet saved with the dataset.'),
+        const SizedBox(height:9),
+        if(!mappingValid)
+          const PilotNotice('Conflicting column roles: only one date, currency, customer, supplier and status column can be assigned.',
+            isError:true)
+        else if(review!=null)...[
+          Text('Proposed cleanup: ${review.changedCells} trimmed or normalized cells · ${review.issues.length} issues',
+            style:Theme.of(context).textTheme.bodyMedium),
+          if(review.issues.isNotEmpty)
+            ExpansionTile(
+              initiallyExpanded:true,
+              title:const Text('Values needing correction'),
+              children:[
+                for(final issue in review.issues.take(20))
+                  Padding(padding:const EdgeInsets.symmetric(vertical:4),
+                    child:Text('Row ${issue.rowNumber}, ${issue.column}: ${issue.message}')),
+              ],
+            ),
+          if(review.changedCells>0)
+            ExpansionTile(
+              title:const Text('Preview proposed values'),
+              subtitle:const Text('Original file remains unchanged'),
+              children:[
+                for(var i=0;i<rows.length&&i<5;i++)
+                  for(var j=0;j<columns.length;j++)
+                    if(rows[i][j]!=review.normalizedRows[i][j])
+                      Padding(padding:const EdgeInsets.symmetric(vertical:4),
+                        child:Text('Row ${i+2} · ${columns[j]}: '
+                          '"${rows[i][j]}" → "${review.normalizedRows[i][j]}"')),
+              ],
+            ),
+        ],
         const SizedBox(height:12),
         ExpansionTile(
           title:const Text('Preview and data quality'),
@@ -345,7 +467,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         FilledButton.icon(
           onPressed:_saving?null:_save,
           icon:const Icon(Icons.save_outlined,size:18),
-          label:const Text('Save this data')),
+          label:const Text('Save original data (not cleaned)')),
       ],
     ));
   }
