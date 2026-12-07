@@ -31,11 +31,10 @@ List<ExpenseFinding> deriveExpenseFindings(Map<String,dynamic> data) {
     if(largest!=null) {
       final percentage=largestTotal/total*100;
       output.add(ExpenseFinding(
-        '$currency · Largest recorded cost category',
-        '${largest['category']} accounts for '
-          '${percentage.toStringAsFixed(1)}% of the $currency '
-          'expenses in the uploaded records. Review its underlying '
-          'receipts and suppliers before making cost decisions.',
+        'Where most of your $currency went',
+        '${largest['category']} was your biggest expense. It made up '
+          '${percentage.toStringAsFixed(1)}% of the $currency expenses '
+          'you uploaded. Check these bills to see what you spent money on.',
       ));
     }
 
@@ -61,12 +60,12 @@ List<ExpenseFinding> deriveExpenseFindings(Map<String,dynamic> data) {
         final pct=(latest-old)/old*100;
         if(pct.abs()>=10) {
           output.add(ExpenseFinding(
-            '$currency · Monthly expenses ${pct>0?'increased':'decreased'}',
-            'Recorded $currency expenses changed '
-            '${pct.abs().toStringAsFixed(1)}% from $previous to $current '
-            '(${old.toStringAsFixed(2)} → ${latest.toStringAsFixed(2)}). '
-            'Check data completeness and category changes before '
-            'drawing conclusions.',
+            '$currency spending went ${pct>0?'up':'down'}',
+            'You spent ${pct.abs().toStringAsFixed(1)}% '
+            '${pct>0?'more':'less'} in $current than in $previous. '
+            'That is $currency ${latest.toStringAsFixed(2)} compared with '
+            '$currency ${old.toStringAsFixed(2)}. Make sure both months '
+            'have all their bills before comparing them.',
           ));
         }
       }
