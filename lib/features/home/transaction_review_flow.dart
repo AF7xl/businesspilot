@@ -192,7 +192,7 @@ class _ReviewInputDialogState extends State<_ReviewInputDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Review transaction'),
+      title: const Text('Check this sale'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
@@ -203,17 +203,17 @@ class _ReviewInputDialogState extends State<_ReviewInputDialog> {
               Text('Receipt: ${widget.transaction['transaction_id'] ?? 'Not supplied'}'),
               Text('Amount: ${widget.transaction['currency'] ?? ''} ${widget.transaction['amount'] ?? ''}'),
               const SizedBox(height: 14),
-              const Text('What should happen to this transaction?'),
+              const Text('Should this sale count in your reports?'),
               RadioListTile<String>(
-                title: const Text('Exclude from reports'),
-                subtitle: const Text('Use when the record should not be counted.'),
+                title: const Text('Leave it out'),
+                subtitle: const Text('Do not count this sale.'),
                 value: 'excluded',
                 groupValue: _decision,
                 onChanged: (v) => setState(() { _decision = v!; _error = null; }),
               ),
               RadioListTile<String>(
-                title: const Text('Approve for reports'),
-                subtitle: const Text('Include this transaction in financial totals.'),
+                title: const Text('Count this sale'),
+                subtitle: const Text('Add this sale to your totals.'),
                 value: 'approved',
                 groupValue: _decision,
                 onChanged: (v) => setState(() { _decision = v!; _error = null; }),
@@ -226,7 +226,7 @@ class _ReviewInputDialogState extends State<_ReviewInputDialog> {
                 onChanged: (_) => setState(() => _error = null),
                 decoration: InputDecoration(
                   labelText: 'Reason for decision (12–1000 characters)',
-                  hintText: 'Explain what you checked in the source records',
+                  hintText: 'Why did you choose this? (at least 12 letters)',
                   errorText: _error,
                   border: const OutlineInputBorder(),
                 ),
@@ -248,12 +248,12 @@ class _ReviewInputDialogState extends State<_ReviewInputDialog> {
           onPressed: () {
             final reason = _reason.text.trim();
             if (reason.length < 12 || reason.length > 1000) {
-              setState(() => _error = 'Enter 12–1000 characters.');
+              setState(() => _error = 'Please write a short reason (at least 12 characters).');
               return;
             }
             Navigator.pop(context, _TransactionReviewInput(_decision, reason));
           },
-          child: const Text('Check decision'),
+          child: const Text('Continue'),
         ),
       ],
     );
