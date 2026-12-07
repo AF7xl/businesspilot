@@ -427,6 +427,23 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
               ],
             ]),
         ),
+        if(columns.contains('VAT') &&
+           columns.contains('INV AMT') &&
+           columns.contains('TOT AMOUNT'))...[
+          const SizedBox(height:12),
+          const PilotNotice('VAT expense worksheet detected. '
+            'This generic preview does not verify that before-VAT '
+            '+ VAT equals the total or determine tax recoverability. '
+            'Review the VAT cell values below and use the dedicated '
+            'VAT Expense Report for financial posting.'),
+        ],
+        if(columns.any((c)=>c=='DATE') &&
+            rows.any((r)=>r.isNotEmpty &&
+              RegExp(r'^\\d{4}-\\d{2}-\\d{2}T').hasMatch(r.first)))...[
+          const SizedBox(height:8),
+          const PilotNotice('Dates contain timestamps. Select a date '
+            'interpretation and timezone before using time-based analysis.'),
+        ],
         const SizedBox(height:18),
         Text('Confirm what this file contains',
           style:Theme.of(context).textTheme.titleMedium),
@@ -496,7 +513,9 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         const SizedBox(height:10),
         PilotNotice(_confirmedKind==null
           ?'Select a dataset type to confirm its meaning. This does not post financial records.'
-          :'Confirmed locally: ${_confirmedKind!.name}. This selection is only a preview and is not yet saved with the dataset.'),
+          :'Selected: ${_confirmedKind!.name}. Your choice is saved as a '
+           'separate review only when you select Save original data. '
+           'No financial records are posted.'),
         const SizedBox(height:9),
         if(!mappingValid)
           const PilotNotice('Conflicting column roles: only one date, currency, customer, supplier and status column can be assigned.',
@@ -508,10 +527,23 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
             ExpansionTile(
               initiallyExpanded:true,
               title:const Text('Values needing correction'),
+              subtitle:Text('${review.issues.length} flagged cells. '
+                'Showing the first ${min(review.issues.length,20)} '
+                'with exact source values; no automatic changes.'),
               children:[
                 for(final issue in review.issues.take(20))
-                  Padding(padding:const EdgeInsets.symmetric(vertical:4),
-                    child:Text('Row ${issue.rowNumber}, ${issue.column}: ${issue.message}')),
+                  Padding(padding:const EdgeInsets.symmetric(vertical:5),
+                    child:Column(
+                      crossAxisAlignment:CrossAxisAlignment.start,
+                      children:[
+                        Text('Row ${issue.rowNumber} · ${issue.column}',
+                          style:Theme.of(context).textTheme.labelLarge),
+                        Text('Source value: "${issue.originalValue}"',
+                          maxLines:2,overflow:TextOverflow.ellipsis),
+                        Text(issue.message,
+                          style:Theme.of(context).textTheme.bodySmall),
+                      ],
+                    )),
               ],
             ),
           if(review.changedCells>0)
