@@ -188,3 +188,10 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - Cross-file, POS, bank and external accounting reconciliation still requires an evidence-based owner workflow; reviewed import deliberately refuses these.
 - VAT recoverability/accounting basis must be confirmed by owner; existing security advisor warnings and prior Milestone 1 acceptance remain open.
 - Do not mark Milestone 2 complete, merge, or deploy to production until all release gates pass.
+
+## Final code verification watch — 2026-12-07
+- A new widget integration test initially failed with `pumpAndSettle timed out` because the reviewed-import confirmation displayed an indeterminate progress indicator behind its dialog. Fixed in `expense_insights_page.dart` commit `aa836b04`: stop loading before opening the confirmation, resume loading only after explicit confirmation.
+- Removed deprecated DropdownButtonFormField `value` in new reconciliation dialog (commit `f1bf179b`); use `initialValue` instead.
+- Reproducible SQL regression `superbase/tests/065_vat_reconciled_purchases_rollback.sql` executed successfully in staging, covering authentic duplicate exclusion, separate receipt evidence, exact batch replay, VAT details, and owner-only access.
+- New UI integration tests committed, awaiting full latest CI green. Staging currently has **zero** persisted audited overlap decisions and **zero** reconciled import batches following synthetic rollbacks. No genuine financial imports occurred.
+- Customer manual acceptance must inspect source records 43/47, choose separate only with verifiable receipts/time, and never post the real file without owner authorization. Cross-source overlap resolution still not implemented.
