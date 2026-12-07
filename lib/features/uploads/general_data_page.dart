@@ -359,6 +359,18 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     final review=mappingValid
       ?reviewMappedRows(columns,rows,mappedRoles,_decimalConvention)
       :null;
+    final proposedExamples=<String>[];
+    if(review!=null){
+      for(var i=0;i<rows.length;i++){
+        for(var j=0;j<columns.length;j++){
+          if(rows[i][j]!=review.normalizedRows[i][j] &&
+             proposedExamples.length<20){
+            proposedExamples.add('Row ${i+2} · ${columns[j]}: '
+              '"${rows[i][j]}" → "${review.normalizedRows[i][j]}"');
+          }
+        }
+      }
+    }
     final missing=List<int>.generate(columns.length,(index)=>
       rows.where((row)=>row[index].trim().isEmpty).length);
     return PilotCard(child:Column(
@@ -549,14 +561,15 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
           if(review.changedCells>0)
             ExpansionTile(
               title:const Text('Preview proposed values'),
-              subtitle:const Text('Original file remains unchanged'),
+              subtitle:Text('Showing the first ${proposedExamples.length} '
+                'of ${review.changedCells} changes. Original file unchanged.'),
               children:[
-                for(var i=0;i<rows.length&&i<5;i++)
-                  for(var j=0;j<columns.length;j++)
-                    if(rows[i][j]!=review.normalizedRows[i][j])
-                      Padding(padding:const EdgeInsets.symmetric(vertical:4),
-                        child:Text('Row ${i+2} · ${columns[j]}: '
-                          '"${rows[i][j]}" → "${review.normalizedRows[i][j]}"')),
+                for(final proposal in proposedExamples)
+                  Padding(padding:const EdgeInsets.symmetric(vertical:4),
+                    child:Text(proposal)),
+                if(review.changedCells>proposedExamples.length)
+                  Text('And ${review.changedCells-proposedExamples.length} '
+                    'more proposed changes'),
               ],
             ),
         ],
