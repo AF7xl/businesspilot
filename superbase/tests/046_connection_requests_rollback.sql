@@ -25,7 +25,16 @@ BEGIN
      WHERE business_id=b AND provider_code='zoho_books')<>1 THEN
   RAISE EXCEPTION 'Unexpected request count';
  END IF;
- RAISE NOTICE 'PASS: owner request, idempotency and unsafe-text rejection';
+ PERFORM public.request_business_integration(b,'quickbooks',NULL);
+ PERFORM public.request_business_integration(b,'xero',NULL);
+ PERFORM public.request_business_integration(b,'shopify',NULL);
+ PERFORM public.request_business_integration(b,'square',NULL);
+ BEGIN
+  PERFORM public.request_business_integration(b,'foodics',NULL);
+  RAISE EXCEPTION 'FAIL_RATE_LIMIT';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+ RAISE NOTICE 'PASS: owner request, idempotency, credentials rejection, daily limit';
 END
 $test$;
 SELECT set_config('request.jwt.claim.sub',
