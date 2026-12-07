@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'transaction_review_flow.dart';
 import 'pending_review_panel.dart';
+import 'review_history_panel.dart';
 
 enum _Section {
   overview,
@@ -40,6 +41,7 @@ class _HomePageState extends State<HomePage> {
   List<Map<String, dynamic>> _duplicateCandidates = [];
   int _doctorRequestId = 0;
   bool _reviewingTransaction = false;
+  int _reviewHistoryRevision = 0;
   final Map<String, String> _selectedAnalyticsDate = {};
   bool _testingLoyverse = false;
   String? _loyverseTestMessage;
@@ -591,7 +593,10 @@ class _HomePageState extends State<HomePage> {
       );
     } finally {
       if (mounted) {
-        setState(() => _reviewingTransaction = false);
+        setState(() {
+          _reviewingTransaction = false;
+          _reviewHistoryRevision += 1;
+        });
         await _loadAnalytics();
         await _loadDuplicateCandidates();
       }
@@ -3285,6 +3290,11 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 24),
         _duplicateWarningsPanel(),
+        const SizedBox(height: 24),
+        ReviewHistoryPanel(
+          businessId: widget.business['id'] as String,
+          refreshRevision: _reviewHistoryRevision,
+        ),
         const SizedBox(height: 24),
       ],
     );
