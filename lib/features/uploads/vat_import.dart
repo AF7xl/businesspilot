@@ -70,6 +70,7 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
 }){
   final errors=<String>[], result=<Map<String,String>>[];
   final dateSuggestions=<int,String>{};
+  final occurrences=<String,int>{};
   if(!isVatWorkbook(grid)){
     return VatImportPreview([],['We could not find the six VAT expense columns.'],0,0,0,{});
   }
@@ -111,14 +112,18 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
       if(gross<=0||net<=0||(net+tax-gross).abs()>0.02) {
         throw const FormatException('Before-VAT amount + VAT does not match the total.');
       }
-      // Include row position to distinguish repeated legitimate receipts. Use
-      // identity fields (not amount) so amended amounts conflict rather than
-      // silently creating a new record. Reordering a source file still needs review.
-      final key=jsonEncode([worksheet,i,date,category,vendor]);
+      // Without invoice numbers, use the occurrence index of the same
+      // date/category/vendor combination. Unlike absolute sheet row numbers,
+      // this remains stable when unrelated rows are sorted or inserted.
+      // Reordering several same-identity rows still needs manual review.
+      final base=jsonEncode([worksheet,date,category,vendor]);
+      final occurrence=(occurrences[base]??0)+1;
+      occurrences[base]=occurrence;
+      final key=jsonEncode([worksheet,date,category,vendor,occurrence]);
       final id='VAT-${sha256.convert(utf8.encode(key)).toString().substring(0,28)}';
       result.add({
         'external_id':id,'date':date,'category':category,'vendor':vendor,
-        'description':'VAT worksheet ($worksheet), row ${i+1}',
+        'description':'VAT worksheet ($worksheet)',
         'amount':includeVatInExpense?g:n,'currency':currency,
         'net_amount':n,'vat_amount':t,'gross_amount':g,
       });
