@@ -71,7 +71,7 @@ void main() {
       expect(imported,2);
       expect(requests,2);
       expect(find.textContaining('Added 2 expenses'),findsOneWidget);
-      expect(find.textContaining('145.5'),findsWidgets);
+      expect(find.textContaining('145.50'),findsWidgets);
     },
   );
 
