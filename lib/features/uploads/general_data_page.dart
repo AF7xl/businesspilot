@@ -114,10 +114,12 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       }
       if(mounted)setState(()=>_saved=datasets);
     }catch(_){
-      if(mounted)setState((){
-        _saved=[];
-        _error='We could not load your saved files. Try Refresh.';
-      });
+      if(mounted){
+        setState((){
+          _saved=[];
+          _error='We could not load your saved files. Try Refresh.';
+        });
+      }
     }finally{
       if(mounted)setState(()=>_loading=false);
     }
@@ -195,9 +197,11 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       });
       await _refresh(preserveMessage:true);
     }catch(_){
-      if(mounted)setState((){
-        _error='We could not confirm the save. Check your saved files before trying again.';
-      });
+      if(mounted){
+        setState((){
+          _error='We could not confirm the save. Check your saved files before trying again.';
+        });
+      }
       await _refresh(preserveMessage:true);
     }finally{
       if(mounted)setState(()=>_saving=false);
@@ -229,8 +233,10 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       setState(()=>_notice='The uploaded data was deleted.');
       await _refresh(preserveMessage:true);
     }catch(_){
-      if(mounted)setState(()=>
-        _error='We could not delete this file. Refresh and try again.');
+      if(mounted){
+        setState(()=>
+          _error='We could not delete this file. Refresh and try again.');
+      }
     }finally{
       if(mounted)setState(()=>_saving=false);
     }
