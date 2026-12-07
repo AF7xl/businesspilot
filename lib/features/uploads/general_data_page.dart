@@ -1,0 +1,383 @@
+import 'dart:math';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/theme/pilot_ui.dart';
+import '../../core/theme/app_theme.dart';
+import 'business_file_reader.dart';
+
+typedef GenericUploadPicker = Future<({String name,List<int> bytes})?> Function();
+typedef GenericDatasetSaver = Future<Map<String,dynamic>> Function(
+  String filename,String worksheet,List<String> columns,List<List<String>> rows);
+typedef GenericDatasetLister = Future<Map<String,dynamic>> Function();
+typedef GenericDatasetDeleter = Future<Map<String,dynamic>> Function(String id);
+
+class GeneralDataPage extends StatefulWidget {
+  const GeneralDataPage({
+    super.key,required this.businessId,
+    this.picker,this.save,this.list,this.delete,
+  });
+  final String businessId;
+  final GenericUploadPicker? picker;
+  final GenericDatasetSaver? save;
+  final GenericDatasetLister? list;
+  final GenericDatasetDeleter? delete;
+
+  @override
+  State<GeneralDataPage> createState()=>_GeneralDataPageState();
+}
+
+class _GeneralDataPageState extends State<GeneralDataPage> {
+  ParsedUpload? _file;
+  String? _sheet;
+  List<Map<String,dynamic>> _saved=[];
+  bool _loading=false, _saving=false;
+  String? _error,_notice;
+
+  @override
+  void initState(){super.initState();_refresh();}
+  @override
+  void didUpdateWidget(covariant GeneralDataPage old){
+    super.didUpdateWidget(old);
+    if(old.businessId!=widget.businessId){
+      _file=null;_sheet=null;_saved=[];_refresh();
+    }
+  }
+
+  Future<({String name,List<int> bytes})?> _pickNative()async{
+    final selection=await FilePicker.pickFiles(
+      type:FileType.custom,allowedExtensions:['csv','xlsx'],
+      allowMultiple:false,withData:true);
+    if(selection==null||selection.files.isEmpty)return null;
+    final file=selection.files.single;
+    if(file.bytes==null) {
+      throw const FormatException('We could not read this file on your device.');
+    }
+    return (name:file.name,bytes:file.bytes!);
+  }
+
+  Future<Map<String,dynamic>> _listNative()async{
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Not signed in');
+    final data=await client.rpc('get_business_uploaded_datasets',
+      params:{'p_business_id':widget.businessId});
+    if(data is! Map)throw const FormatException('Invalid list response');
+    return Map<String,dynamic>.from(data);
+  }
+
+  Future<Map<String,dynamic>> _saveNative(
+      String file,String sheet,List<String> names,List<List<String>> rows)async{
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Not signed in');
+    final data=await client.rpc('save_business_uploaded_dataset',params:{
+      'p_business_id':widget.businessId,'p_file_name':file,
+      'p_sheet_name':sheet,'p_columns':names,'p_rows':rows,
+    });
+    if(data is! Map)throw const FormatException('Invalid save response');
+    return Map<String,dynamic>.from(data);
+  }
+
+  Future<Map<String,dynamic>> _deleteNative(String id)async{
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Not signed in');
+    final data=await client.rpc('delete_business_uploaded_dataset',params:{
+      'p_business_id':widget.businessId,'p_dataset_id':id,
+    });
+    if(data is! Map)throw const FormatException('Invalid delete response');
+    return Map<String,dynamic>.from(data);
+  }
+
+  Future<void> _refresh({bool preserveMessage=false})async{
+    if(!mounted)return;
+    setState((){
+      _loading=true;
+      if(!preserveMessage)_error=null;
+    });
+    try{
+      final raw=await (widget.list??_listNative)();
+      if(raw['success']!=true||raw['read_only']!=true||
+        raw['database_writes']!=0||raw['datasets'] is! List){
+        throw const FormatException('Invalid upload list');
+      }
+      final datasets=<Map<String,dynamic>>[];
+      for(final value in raw['datasets'] as List){
+        if(value is! Map)throw const FormatException('Invalid upload');
+        final item=Map<String,dynamic>.from(value);
+        if(item['id'] is! String||item['file_name'] is! String||
+           item['row_count'] is! num||item['column_profile'] is! List||
+           item['column_names'] is! List||item['sample'] is! List){
+          throw const FormatException('Invalid upload fields');
+        }
+        datasets.add(item);
+      }
+      if(mounted)setState(()=>_saved=datasets);
+    }catch(_){
+      if(mounted){
+        setState((){
+          _saved=[];
+          _error='We could not load your saved files. Try Refresh.';
+        });
+      }
+    }finally{
+      if(mounted)setState(()=>_loading=false);
+    }
+  }
+
+  Future<void> _pick()async{
+    if(_saving||_loading)return;
+    try{
+      final result=await (widget.picker??_pickNative)();
+      if(result==null)return;
+      final file=parseBusinessFile(result.name,result.bytes);
+      if(!mounted)return;
+      setState((){
+        _file=file;_sheet=file.sheets.first.name;
+        _error=null;_notice='Check this file before saving it.';
+      });
+    }catch(e){
+      if(!mounted)return;
+      setState((){
+        _file=null;_sheet=null;
+        _error=e is FormatException?e.message:
+          'We could not open this file. Please try another CSV or Excel file.';
+      });
+    }
+  }
+
+  UploadSheet? get _selected{
+    final file=_file;
+    if(file==null)return null;
+    for(final sheet in file.sheets){
+      if(sheet.name==_sheet)return sheet;
+    }
+    return null;
+  }
+
+  Future<void> _save()async{
+    if(_saving||_loading)return;
+    final file=_file, sheet=_selected;
+    if(file==null||sheet==null)return;
+    final columns=sheet.rows.first;
+    final values=sheet.rows.skip(1).toList(growable:false);
+    if(values.isEmpty)return;
+    // Only save the selected worksheet, never every sheet silently.
+    final approved=await showDialog<bool>(context:context,builder:(context)=>
+      AlertDialog(
+        title:const Text('Save this data?'),
+        content:Text('Save ${values.length} rows from "${sheet.name}"? '
+          'These records will not be added to sales, expenses or profit. '
+          'You can delete this file later.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(context,false),
+            child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(context,true),
+            child:const Text('Save data')),
+        ],
+      ));
+    if(approved!=true||!mounted)return;
+    setState((){
+      _saving=true;_error=null;_notice=null;
+    });
+    try{
+      final result=await (widget.save??_saveNative)(
+        file.filename,sheet.name,columns,values);
+      if(result['success']!=true||result['already_saved'] is! bool||
+        result['row_count']!=values.length||
+        result['dataset_id'] is! String){
+        throw const FormatException('Upload response could not be verified');
+      }
+      if(!mounted)return;
+      setState((){
+        _file=null;_sheet=null;
+        _notice=result['already_saved']==true
+          ?'This data is already saved. Nothing was copied twice.'
+          :'Your data has been saved. It is ready for review.';
+      });
+      await _refresh(preserveMessage:true);
+    }catch(_){
+      if(mounted){
+        setState((){
+          _error='We could not confirm the save. Check your saved files before trying again.';
+        });
+      }
+      await _refresh(preserveMessage:true);
+    }finally{
+      if(mounted)setState(()=>_saving=false);
+    }
+  }
+
+  Future<void> _delete(String id,String name)async{
+    if(_saving||_loading)return;
+    final approved=await showDialog<bool>(context:context,builder:(context)=>
+      AlertDialog(
+        title:const Text('Delete this uploaded file?'),
+        content:Text('Remove "$name" from BusinessPilot? '
+          'This cannot be undone. It will not change your approved sales.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(context,false),
+            child:const Text('Keep file')),
+          FilledButton(onPressed:()=>Navigator.pop(context,true),
+            child:const Text('Delete file')),
+        ],
+      ));
+    if(approved!=true||!mounted)return;
+    setState(()=>_saving=true);
+    try{
+      final result=await (widget.delete??_deleteNative)(id);
+      if(result['success']!=true||result['deleted']!=true){
+        throw const FormatException('Delete failed');
+      }
+      if(!mounted)return;
+      setState(()=>_notice='The uploaded data was deleted.');
+      await _refresh(preserveMessage:true);
+    }catch(_){
+      if(mounted){
+        setState(()=>
+          _error='We could not delete this file. Refresh and try again.');
+      }
+    }finally{
+      if(mounted)setState(()=>_saving=false);
+    }
+  }
+
+  Widget _preview(){
+    final file=_file,sheet=_selected;
+    if(file==null||sheet==null)return const SizedBox.shrink();
+    final columns=sheet.rows.first;
+    final rows=sheet.rows.skip(1).toList(growable:false);
+    final missing=List<int>.generate(columns.length,(index)=>
+      rows.where((row)=>row[index].trim().isEmpty).length);
+    return PilotCard(child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const PilotSectionTitle('Review Your Data',
+          subtitle:'A quick look before you save. No financial numbers are assumed.',
+          icon:Icons.fact_check_outlined),
+        const SizedBox(height:12),
+        if(file.sheets.length>1)
+          DropdownButtonFormField<String>(
+            value:_sheet,
+            isExpanded:true,
+            decoration:const InputDecoration(labelText:'Worksheet'),
+            items:[
+              for(final option in file.sheets)
+                DropdownMenuItem(value:option.name,child:Text(option.name)),
+            ],
+            onChanged:_saving?null:(name)=>setState(()=>_sheet=name),
+          ),
+        const SizedBox(height:12),
+        Text('${rows.length} rows · ${columns.length} columns',
+          style:Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height:8),
+        for(var i=0;i<min(columns.length,15);i++)
+          Padding(padding:const EdgeInsets.symmetric(vertical:5),
+            child:Row(children:[
+              Expanded(child:Text(columns[i],overflow:TextOverflow.ellipsis)),
+              Text(missing[i]==0?'All rows filled':'${missing[i]} missing',
+                style:Theme.of(context).textTheme.bodySmall),
+            ])),
+        if(columns.length>15)
+          Text('And ${columns.length-15} more columns',
+            style:Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height:12),
+        Text('Sample rows',style:Theme.of(context).textTheme.titleMedium),
+        for(final row in rows.take(3))
+          Padding(padding:const EdgeInsets.only(top:5),
+            child:Text(row.take(3).join(' · '),
+              overflow:TextOverflow.ellipsis,
+              style:Theme.of(context).textTheme.bodySmall)),
+        const SizedBox(height:16),
+        FilledButton.icon(
+          onPressed:_saving?null:_save,
+          icon:const Icon(Icons.save_outlined,size:18),
+          label:const Text('Save this data')),
+      ],
+    ));
+  }
+
+  Widget _dataset(Map<String,dynamic> item){
+    final id=item['id'] as String;
+    final name=item['file_name'] as String;
+    final profile=item['column_profile'] as List;
+    return Container(
+      padding:const EdgeInsets.symmetric(vertical:12),
+      decoration:const BoxDecoration(border:Border(
+        bottom:BorderSide(color:AppColors.border))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          const Icon(Icons.table_chart_outlined,size:20,color:AppColors.blue),
+          const SizedBox(width:10),
+          Expanded(child:Text(name,
+            style:Theme.of(context).textTheme.titleMedium,
+            maxLines:1,overflow:TextOverflow.ellipsis)),
+          IconButton(
+            tooltip:'Delete uploaded data',
+            onPressed:_saving||_loading?null:()=>_delete(id,name),
+            icon:const Icon(Icons.delete_outline,size:19)),
+        ]),
+        Text('${item['row_count']} rows · ${(item['column_names'] as List).length} columns · '
+          '${item['sheet_name']}',
+          style:Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height:6),
+        for(final p in profile.take(5))
+          if(p is Map)
+            Text('${p['column']}: ${p['filled_rows']} filled, '
+              '${p['missing_rows']} missing',
+              style:Theme.of(context).textTheme.bodySmall),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context)=>Column(
+    crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const PilotSectionTitle('Explore Other Business Data',
+        subtitle:'Upload a table from your business, even if it is not a list '
+          'of expenses. We will check missing information and keep it separate '
+          'from your financial totals.',
+        icon:Icons.table_view_outlined),
+      const SizedBox(height:14),
+      PilotCard(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Accepted files: CSV or Excel (.xlsx). '
+            'Up to 100 rows and 1 MB per file.'),
+          const SizedBox(height:13),
+          FilledButton.icon(
+            onPressed:_saving||_loading?null:_pick,
+            icon:const Icon(Icons.upload_file_outlined,size:18),
+            label:const Text('Choose CSV or Excel')),
+        ],
+      )),
+      if(_loading||_saving)...[
+        const SizedBox(height:10),
+        const LinearProgressIndicator(minHeight:2),
+      ],
+      if(_error!=null)...[
+        const SizedBox(height:10),PilotNotice(_error!,isError:true),
+      ],
+      if(_notice!=null)...[
+        const SizedBox(height:10),PilotNotice(_notice!),
+      ],
+      if(_file!=null)...[
+        const SizedBox(height:14),_preview(),
+      ],
+      const SizedBox(height:18),
+      PilotCard(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            Expanded(child:Text('Saved Data Files',
+              style:Theme.of(context).textTheme.titleLarge)),
+            TextButton.icon(
+              onPressed:_saving||_loading?null:_refresh,
+              icon:const Icon(Icons.refresh,size:17),
+              label:const Text('Refresh')),
+          ]),
+          const SizedBox(height:5),
+          if(_saved.isEmpty)
+            const Text('No other files saved yet.')
+          else for(final item in _saved)_dataset(item),
+        ],
+      )),
+    ]);
+}

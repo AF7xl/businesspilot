@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'expense_csv.dart';
 import 'expense_findings.dart';
+import '../uploads/business_file_reader.dart';
+import '../uploads/vat_import.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/pilot_ui.dart';
 
@@ -18,13 +20,17 @@ class ExpenseFile {
 class ExpenseInsightsPage extends StatefulWidget {
   const ExpenseInsightsPage({
     super.key,required this.businessId,
-    this.insightsLoader,this.fileSelector,this.importer,
+    this.insightsLoader,this.fileSelector,this.importer,this.vatImporter,
+    this.vatSummaryLoader,
   });
   final String businessId;
   final Future<Map<String,dynamic>> Function()? insightsLoader;
+  final Future<Map<String,dynamic>> Function()? vatSummaryLoader;
   final Future<ExpenseFile?> Function()? fileSelector;
   final Future<Map<String,dynamic>> Function(String batchId,String filename,
     List<Map<String,String>> rows)? importer;
+  final Future<Map<String,dynamic>> Function(String batchId,String filename,
+    List<Map<String,String>> rows,String basis)? vatImporter;
 
   @override
   State<ExpenseInsightsPage> createState() => _ExpenseInsightsPageState();
@@ -34,9 +40,16 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   bool _working = false, _loading = false;
   String? _error, _notice, _filename, _batchId;
   List<List<String>>? _grid;
+  ParsedUpload? _parsedUpload;
+  String? _selectedSheet;
   Map<String,int?> _mapping = {};
   ExpenseCsvValidation? _validation;
   Map<String,dynamic>? _insights;
+  Map<String,dynamic>? _vatSummary;
+  String? _vatCurrency;
+  bool _vatGross=true;
+  VatImportPreview? _vatPreview;
+  Map<int,String> _vatDateCorrections={};
 
   @override
   void initState() { super.initState(); _refresh(); }
@@ -45,7 +58,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   void didUpdateWidget(covariant ExpenseInsightsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.businessId != widget.businessId) {
-      _grid=null; _mapping={}; _validation=null; _batchId=null;
+      _grid=null; _parsedUpload=null; _selectedSheet=null;
+      _vatCurrency=null;_vatPreview=null;_vatDateCorrections={};
+      _mapping={}; _validation=null; _batchId=null;
       _refresh();
     }
   }
@@ -79,12 +94,35 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         raw['recent_imports'] is! List) {
         throw const FormatException('Analytics response failed validation.');
       }
+      Map<String,dynamic>? vat;
+      try{
+        final dynamic vr;
+        if(widget.vatSummaryLoader!=null){
+          vr=await widget.vatSummaryLoader!();
+        }else if(widget.insightsLoader!=null){
+          vr=null; // Existing widget tests have no backend.
+        }else{
+          vr=await Supabase.instance.client.rpc(
+            'get_business_vat_expense_summary',
+            params:{'p_business_id':widget.businessId});
+        }
+        if(vr is Map && vr['success']==true &&
+          vr['read_only']==true && vr['database_writes']==0 &&
+          vr['totals'] is List){
+          vat=Map<String,dynamic>.from(vr);
+        }
+      }catch(_){
+        // Expense totals must remain available even if VAT detail is offline.
+      }
       if (!mounted) return;
-      setState(()=>_insights=Map<String,dynamic>.from(raw));
+      setState((){
+        _insights=Map<String,dynamic>.from(raw);
+        _vatSummary=vat;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _insights=null;
+        _insights=null;_vatSummary=null;
         _error='We could not show your spending right now. Check your internet and try Refresh.';
       });
     } finally { if (mounted) setState(()=>_loading=false); }
@@ -99,7 +137,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         file=await widget.fileSelector!();
       } else {
         final result=await FilePicker.pickFiles(
-          type:FileType.custom,allowedExtensions:['csv'],
+          type:FileType.custom,allowedExtensions:['csv','xlsx'],
           withData:true,allowMultiple:false);
         if (result!=null && result.files.isNotEmpty) {
           final item=result.files.single;
@@ -107,25 +145,29 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         }
       }
       if (file==null) return;
-      if (file.bytes.isEmpty || file.bytes.length>1024*1024) {
-        throw const FormatException('Choose a nonempty UTF-8 CSV smaller than 1 MB.');
-      }
-      final grid=readExpenseCsv(decodeExpenseCsv(file.bytes));
+      final parsed=parseBusinessFile(file.name,file.bytes);
+      final first=parsed.sheets.first;
       if (!mounted) return;
       setState(() {
-        _filename=file!.name;
-        _grid=grid;
-        _mapping=autoMapExpenseHeaders(grid.first);
+        _filename=parsed.filename;
+        _parsedUpload=parsed;
+        _selectedSheet=first.name;
+        _grid=first.rows;
+        _mapping=autoMapExpenseHeaders(first.rows.first);
         _batchId=_newUuid();
         _validation=null;
+        _vatCurrency=null;_vatPreview=null;_vatGross=true;
+        _vatDateCorrections={};
         _notice='File ready. Check the columns, then check your data.';
       });
       _validate();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _grid=null;_mapping={};_validation=null;_batchId=null;
-        _error=e is FormatException?e.message:'Unable to open this CSV.';
+        _grid=null;_parsedUpload=null;_selectedSheet=null;
+        _vatCurrency=null;_vatPreview=null;
+        _mapping={};_validation=null;_batchId=null;
+        _error=e is FormatException?e.message:'We could not open this file.';
       });
     }
   }
@@ -134,18 +176,89 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final grid=_grid;
     if (grid==null) return;
     setState(() {
-      _validation=validateExpenseCsv(grid,_mapping);
+      if(isVatWorkbook(grid)) {
+        _validation=null;
+        _vatPreview=_vatCurrency==null?null:prepareVatExpenses(grid,
+          worksheet:_selectedSheet??'CSV file',currency:_vatCurrency!,
+          includeVatInExpense:_vatGross,dateOverrides:_vatDateCorrections);
+      }else{
+        _vatPreview=null;
+        _validation=validateExpenseCsv(grid,_mapping);
+      }
       _error=null;
       _notice=null;
     });
+  }
+
+  Future<void> _importVat() async {
+    final preview=_vatPreview;
+    final id=_batchId;
+    final filename=_filename;
+    final sheet=_selectedSheet;
+    if(preview==null||!preview.valid||id==null||filename==null||_working) return;
+    final approved=await showDialog<bool>(context:context,builder:(ctx)=>
+      AlertDialog(
+        title:const Text('Import VAT expenses?'),
+        content:Text('Import ${preview.rows.length} rows. '
+          'Before VAT: ${preview.netTotal.toStringAsFixed(2)}, '
+          'VAT: ${preview.taxTotal.toStringAsFixed(2)}, '
+          'Total: ${preview.grossTotal.toStringAsFixed(2)} '
+          '(${_vatCurrency??''}). Your spending will use '
+          '${_vatGross?'the total including VAT':'the amount before VAT'}. '
+          'VAT reclaimability is not assumed.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Confirm import')),
+        ],
+      ));
+    if(approved!=true||!mounted)return;
+    setState((){_working=true;_error=null;_notice=null;});
+    try{
+      final source=sheet==null||sheet=='CSV file'?filename:'$filename [$sheet]';
+      final dynamic result;
+      if(widget.vatImporter!=null){
+        result=await widget.vatImporter!(id,source,preview.rows,_vatGross?'gross':'net');
+      }else{
+        final client=Supabase.instance.client;
+        if(client.auth.currentSession==null)throw StateError('Sign in again');
+        result=await client.rpc('import_business_vat_expenses',params:{
+          'p_business_id':widget.businessId,'p_batch_id':id,'p_file_name':source,
+          'p_rows':preview.rows,'p_basis':_vatGross?'gross':'net',
+        });
+      }
+      if(result is! Map||result['success']!=true||
+        result['vat_breakdown_saved']!=true||result['batch_id']!=id||
+        result['submitted']!=preview.rows.length||
+        result['imported'] is! num||result['skipped'] is! num){
+        throw const FormatException('Uncertain import');
+      }
+      if(!mounted)return;
+      setState((){
+        _notice='VAT expense import saved: ${result['imported']} added, '
+          '${result['skipped']} already saved. VAT stays separate in the records.';
+        _grid=null;_parsedUpload=null;_selectedSheet=null;
+        _mapping={};_validation=null;_vatPreview=null;_vatCurrency=null;
+        _batchId=null;_filename=null;
+      });
+      await _refresh();
+    }catch(_){
+      if(mounted) {
+        setState(()=>_error='This VAT file could not be confirmed. '
+          'Check saved totals and history before trying again.');
+      }
+      await _refresh(preserveMessage:true);
+    }finally{if(mounted)setState(()=>_working=false);}
   }
 
   Future<void> _import() async {
     final validation=_validation;
     final batchId=_batchId;
     final filename=_filename;
+    final sheet=_selectedSheet;
+    final sourceFileName=(sheet!=null&&sheet!='CSV file')
+      ?'${filename??''} [$sheet]':filename;
     if (_working || validation==null || !validation.valid ||
-      batchId==null || filename==null) {
+      batchId==null || filename==null || sourceFileName==null) {
       return;
     }
     final confirm=await showDialog<bool>(
@@ -168,14 +281,14 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     try {
       final dynamic result;
       if(widget.importer != null) {
-        result=await widget.importer!(batchId,filename,validation.rows);
+        result=await widget.importer!(batchId,sourceFileName,validation.rows);
       } else {
         final client=Supabase.instance.client;
         if (client.auth.currentSession==null) throw StateError('Sign in again.');
         result=await client.rpc('import_business_expenses',params:{
           'p_business_id':widget.businessId,
           'p_batch_id':batchId,
-          'p_file_name':filename,
+          'p_file_name':sourceFileName,
           'p_rows':validation.rows,
         });
       }
@@ -189,7 +302,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       setState(() {
         _notice='Added ${result['imported']} expenses. '
           '${result['skipped']} were already saved. Your spending is updated.';
-        _grid=null;_mapping={};_validation=null;_batchId=null;_filename=null;
+        _grid=null;_parsedUpload=null;_selectedSheet=null;
+        _mapping={};_validation=null;_batchId=null;_filename=null;
       });
       await _refresh();
     } catch (_) {
@@ -221,6 +335,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final grid=_grid;
     if(grid==null) return const SizedBox.shrink();
     final validation=_validation;
+    final workbook=_parsedUpload;
     return PilotCard(child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,
       children:[
@@ -230,7 +345,105 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         const SizedBox(height:18),
         PilotNotice('${_filename ?? 'Your file'} · ${grid.length-1} rows. '
           'Nothing has been saved yet.',icon:Icons.insert_drive_file_outlined),
+        if(workbook!=null&&workbook.sheets.length>1)...[
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(
+            key:const ValueKey('upload_sheet_choice'),
+            value:_selectedSheet,
+            decoration:const InputDecoration(labelText:'Choose a worksheet'),
+            isExpanded:true,
+            items:[
+              for(final sheet in workbook.sheets)
+                DropdownMenuItem(value:sheet.name,
+                  child:Text(sheet.name,overflow:TextOverflow.ellipsis)),
+            ],
+            onChanged:_working?null:(name){
+              final selected=workbook.sheets.where((s)=>s.name==name);
+              if(selected.isEmpty)return;
+              setState((){
+                _selectedSheet=selected.first.name;
+                _grid=selected.first.rows;
+                _mapping=autoMapExpenseHeaders(selected.first.rows.first);
+                _validation=null;_vatPreview=null;_vatCurrency=null;
+                _batchId=_newUuid();
+              });
+              _validate();
+            },
+          ),
+        ],
         const SizedBox(height:18),
+        if(isVatWorkbook(grid))...[
+          const PilotSectionTitle('VAT Expense Report',
+            subtitle:'We found date, description, location, amounts before VAT, VAT and total.'),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(
+            key:const ValueKey('vat_currency'),
+            value:_vatCurrency,
+            decoration:const InputDecoration(labelText:'Choose the currency *'),
+            items:const [
+              DropdownMenuItem(value:'AED',child:Text('AED — UAE dirham')),
+              DropdownMenuItem(value:'INR',child:Text('INR — Indian rupee')),
+              DropdownMenuItem(value:'USD',child:Text('USD — US dollar')),
+              DropdownMenuItem(value:'SAR',child:Text('SAR — Saudi riyal')),
+              DropdownMenuItem(value:'EUR',child:Text('EUR — Euro')),
+              DropdownMenuItem(value:'GBP',child:Text('GBP — British pound')),
+            ],
+            onChanged:_working?null:(v){
+              setState(()=>_vatCurrency=v);
+              _validate();
+            },
+          ),
+          const SizedBox(height:10),
+          Text('Which amount should count in your spending?',
+            style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:6),
+          Wrap(spacing:8,children:[
+            ChoiceChip(label:const Text('Including VAT'),
+              selected:_vatGross,onSelected:_working?null:(v){
+                if(v){setState(()=>_vatGross=true);_validate();}
+              }),
+            ChoiceChip(label:const Text('Before VAT'),
+              selected:!_vatGross,onSelected:_working?null:(v){
+                if(v){setState(()=>_vatGross=false);_validate();}
+              }),
+          ]),
+          const SizedBox(height:7),
+          Text('BusinessPilot keeps VAT separate. Whether VAT is recoverable '
+            'depends on your tax circumstances.',
+            style:Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height:12),
+          if(_vatCurrency==null)const PilotNotice('Choose the currency to check this VAT report.')
+          else if(_vatPreview!=null)...[
+            PilotNotice(_vatPreview!.valid
+              ?'All ${_vatPreview!.rows.length} VAT rows match their totals.'
+              :'Some VAT rows need checking. Nothing was saved.',
+              isError:!_vatPreview!.valid),
+            for(final e in _vatPreview!.errors.take(8))
+              Text(e,style:const TextStyle(color:AppColors.danger)),
+            for(final suggestion in _vatPreview!.dateSuggestions.entries)
+              Padding(padding:const EdgeInsets.only(top:8),
+                child:OutlinedButton.icon(
+                  onPressed:_working?null:(){
+                    setState(()=>_vatDateCorrections[suggestion.key]=suggestion.value);
+                    _validate();
+                  },
+                  icon:const Icon(Icons.event_available_outlined,size:17),
+                  label:Text('Use ${suggestion.value} for row ${suggestion.key}'),
+                )),
+            if(_vatPreview!.valid)...[
+              const SizedBox(height:12),
+              Text('Before VAT: ${_vatPreview!.netTotal.toStringAsFixed(2)} '
+                '· VAT: ${_vatPreview!.taxTotal.toStringAsFixed(2)} '
+                '· Including VAT: ${_vatPreview!.grossTotal.toStringAsFixed(2)}'),
+              const SizedBox(height:12),
+              FilledButton.icon(
+                onPressed:_working?null:_importVat,
+                icon:const Icon(Icons.check_circle_outline),
+                label:const Text('Import VAT expenses'),
+              ),
+            ],
+          ],
+        ]else...[
         LayoutBuilder(builder:(context,constraints){
           final width=constraints.maxWidth<490
             ?constraints.maxWidth
@@ -261,6 +474,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               )),
           ]);
         }),
+        ],
+        if(!isVatWorkbook(grid))...[
         const SizedBox(height:16),
         OutlinedButton.icon(
           onPressed:_working?null:_validate,
@@ -308,6 +523,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               label:const Text('Add these expenses'),
             ),
           ],
+        ],
         ],
       ],
     ));
@@ -359,6 +575,29 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
           Text('Different currencies are shown separately. '
             'This is spending, not profit.',
             style:Theme.of(context).textTheme.bodySmall),
+          if(_vatSummary!=null && (_vatSummary!['totals'] as List).isNotEmpty)...[
+            const SizedBox(height:16),
+            PilotCard(child:Column(
+              crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const PilotSectionTitle('VAT Breakdown',
+                  subtitle:'VAT is shown separately from the amount used in spending reports.'),
+                const SizedBox(height:12),
+                for(final t in _vatSummary!['totals'] as List)...[
+                  Text('${t['currency']} · ${t['count']} VAT expenses',
+                    style:Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height:4),
+                  Text('Before VAT: ${_money(t['net_total'],'${t['currency']}')}'),
+                  Text('VAT: ${_money(t['vat_total'],'${t['currency']}')}'),
+                  Text('Including VAT: ${_money(t['gross_total'],'${t['currency']}')}'),
+                  Text('Spending uses: ${t['basis']=='gross'?'Including VAT':'Before VAT'}',
+                    style:Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height:12),
+                ],
+                Text('These totals do not determine whether VAT can be reclaimed.',
+                  style:Theme.of(context).textTheme.bodySmall),
+              ],
+            )),
+          ],
           const SizedBox(height:23),
           PilotCard(background:AppColors.softBlue,child:Column(
             crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -450,16 +689,16 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       Text('Expense Analysis',
         style:Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height:7),
-      Text('Add your expenses. See where the money goes. '
-        'Find things worth checking.',
+      Text('Upload CSV or Excel files, check the data, '
+        'then see your spending clearly.',
         style:Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height:20),
       PilotCard(child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,
         children:[
           const PilotSectionTitle('1. Add your expense file',
-            subtitle:'Choose a CSV file from Excel or your accounting app. '
-              'Up to 100 rows at a time.',
+            subtitle:'Choose an Excel (.xlsx) or CSV (.csv) file with expenses. '
+              'Up to 100 rows per worksheet.',
             icon:Icons.cloud_upload_outlined),
           const SizedBox(height:16),
           Wrap(spacing:10,runSpacing:10,children:[
