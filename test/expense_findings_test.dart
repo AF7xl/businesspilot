@@ -36,7 +36,7 @@ void main() {
       {'currency':'AED','month':'2026-01','total':100},
       {'currency':'AED','month':'2026-02','total':200},
     ]});
-    expect(consecutive.single.heading,contains('increased'));
+    expect(consecutive.single.heading,contains('went up'));
     expect(consecutive.single.explanation,contains('100.0%'));
   });
 
