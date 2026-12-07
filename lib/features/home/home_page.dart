@@ -9,6 +9,7 @@ import 'transaction_review_flow.dart';
 import 'pending_review_panel.dart';
 import 'review_history_panel.dart';
 import '../expenses/expense_insights_page.dart';
+import '../uploads/data_upload_center.dart';
 
 enum _Section {
   overview,
@@ -3225,7 +3226,7 @@ class _HomePageState extends State<HomePage> {
 
   /// File-first BusinessPilot pilot. Integration workflows are postponed
   /// until a customer has a verified provider requirement.
-  Widget _dataHub() => ExpenseInsightsPage(
+  Widget _dataHub() => DataUploadCenter(
     businessId: widget.business['id'] as String,
   );
 
