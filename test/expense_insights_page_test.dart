@@ -139,4 +139,25 @@ void main() {
     expect(importCount,0);
   });
 
+  testWidgets('suspected day-month inversion flags monthly analytics',
+    (tester)async{
+    final suspicious=insights(count:2)
+      ..['date_quality']={
+        'suspected_day_month_inversion':true,
+        'same_day':10,'affected_count':35,'month_count':8,
+      };
+    await tester.pumpWidget(MaterialApp(home:Scaffold(
+      body:SingleChildScrollView(child:ExpenseInsightsPage(
+        businessId:'11111111-1111-4111-8111-111111111111',
+        insightsLoader:()async=>suspicious,
+      )),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Date quality warning:'),findsOneWidget);
+    expect(find.textContaining('Monthly figures are not reliable'),
+      findsOneWidget);
+    expect(find.textContaining('Compare months with complete records'),
+      findsNothing);
+  });
+
 }
