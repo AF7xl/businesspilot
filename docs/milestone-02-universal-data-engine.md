@@ -53,3 +53,10 @@ BusinessPilot accepts heterogeneous business datasets, not merely sales/expenses
 - [ ] Only then consider a production migration and customer pilot.
 
 **Scope decision:** Do not deploy a generic function that automatically turns arbitrary spreadsheets into financial postings. Unknown is a legitimate and safe output.
+
+## VAT importer investigation — 2026-12-07
+
+- User screenshot showed **20 VAT validation messages** and no import button. Existing `prepareVatExpenses` deliberately blocks every row when any error occurs; it validates DATE, EXPENSE, WHERE, INV AMT, VAT and TOT AMOUNT and checks arithmetic consistency. Error collection is capped at 20, so 20 displayed items do **not** prove only 20 underlying invalid rows.
+- The new universal classifier currently lives in `GeneralDataPage`; existing expense/VAT posting was *not* replaced. This is not evidence of a production regression.
+- UX improvement committed: expand VAT error details by default (`expense_insights_page.dart`). This is presentation only; does not bypass financial validation.
+- **Pending:** actual row-level error messages or anonymized workbook, Flutter analyze/test, VAT workbook staging test, diagnosis/fix if valid financial records are incorrectly rejected. Do not post partial or unverified figures.
