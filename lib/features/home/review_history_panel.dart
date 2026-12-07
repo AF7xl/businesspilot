@@ -196,7 +196,7 @@ class _ReviewHistoryPanelState extends State<ReviewHistoryPanel> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Your recent decisions',
+                Text('Review History',
                     style: Theme.of(context).textTheme.titleLarge),
                 OutlinedButton.icon(
                   onPressed: _loading ? null : () => _load(_page),
