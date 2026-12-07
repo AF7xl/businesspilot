@@ -113,8 +113,10 @@ class _DataUploadCenterState extends State<DataUploadCenter> {
     child:Row(mainAxisSize:MainAxisSize.min,children:[
       Icon(icon,size:14,color:Colors.white),
       const SizedBox(width:6),
-      Text(label,style:const TextStyle(
-        color:Colors.white,fontSize:11,fontWeight:FontWeight.w600)),
+      Flexible(child:Text(label,
+        maxLines:1,overflow:TextOverflow.ellipsis,
+        style:const TextStyle(
+          color:Colors.white,fontSize:11,fontWeight:FontWeight.w600))),
     ]),
   );
 
