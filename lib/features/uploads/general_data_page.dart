@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import 'business_file_reader.dart';
 import 'universal_data_assessment.dart';
 import 'universal_data_mapping.dart';
+import 'dataset_corrections_panel.dart';
 
 typedef GenericUploadPicker = Future<({String name,List<int> bytes})?> Function();
 typedef GenericDatasetSaver = Future<Map<String,dynamic>> Function(
@@ -701,6 +702,18 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
                     '${item['quarantined_rows']} quarantined · '
                     '${item['duplicate_rows']} exact duplicates',
                     style:Theme.of(context).textTheme.bodySmall),
+                  ExpansionTile(
+                    key:ValueKey('correct_review_${item['id']}'),
+                    tilePadding:EdgeInsets.zero,
+                    title:const Text('Inspect and correct rows'),
+                    subtitle:const Text('Revalidate without changing source data'),
+                    children:[
+                      DatasetCorrectionsPanel(
+                        key:ValueKey('correction_panel_${item['id']}'),
+                        businessId:widget.businessId,
+                        reviewId:item['id'] as String),
+                    ],
+                  ),
                 ])),
             const PilotNotice('Reviewed data is isolated from accounting totals until validation and reconciliation.'),
           ],
