@@ -109,7 +109,7 @@ void main(){
         child:GeneralDataPage(
           businessId:'22222222-2222-4222-8222-222222222222',
           picker:()async=>(name:'expenses.csv',
-            bytes:utf8.encode('Expense ID,Expense Amount,Expense Category\\n'
+            bytes:utf8.encode('Expense ID,Expense Amount,Expense Category\n'
               'E001,12.50,Travel')),
           list:()async=>snapshot([]),
           reviewList:()async=> {
