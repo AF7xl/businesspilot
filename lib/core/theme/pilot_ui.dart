@@ -20,7 +20,10 @@ class PilotCard extends StatelessWidget {
         BoxShadow(color:Color(0x07162B2E),blurRadius:24,offset:Offset(0,8)),
       ],
     ),
-    child:child,
+    child:Material(
+      type:MaterialType.transparency,
+      child:child,
+    ),
   );
 }
 
