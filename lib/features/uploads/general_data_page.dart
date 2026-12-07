@@ -552,6 +552,41 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     ));
   }
 
+  /// One dataset may have several immutable mapping versions. Count only
+  /// the latest review for each dataset, not every historical review.
+  Widget _reviewSummary(){
+    final unique=<String,Map<String,dynamic>>{};
+    for(final entry in _reviews){
+      final id=entry['dataset_id'];
+      if(id is String && !unique.containsKey(id)) unique[id]=entry;
+    }
+    final types=<String,int>{};
+    var needingCorrection=0;
+    for(final entry in unique.values){
+      final kind=entry['dataset_kind'] as String;
+      types[kind]=(types[kind]??0)+1;
+      if((entry['quarantined_rows'] as int)>0) needingCorrection++;
+    }
+    return PilotCard(child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Data Coverage',style:Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height:4),
+        Text('${unique.length} distinct reviewed datasets · '
+          '${needingCorrection} with rows needing correction',
+          style:Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height:12),
+        Wrap(spacing:8,runSpacing:8,children:[
+          for(final entry in types.entries)
+            Chip(label:Text('${entry.key}: ${entry.value} file(s)')),
+        ]),
+        const SizedBox(height:10),
+        Text('These are source counts, not sales, spending or profit. '
+          'Overlapping files are not added together.',
+          style:Theme.of(context).textTheme.bodySmall),
+      ],
+    ));
+  }
+
   Widget _dataset(Map<String,dynamic> item){
     final id=item['id'] as String;
     final name=item['file_name'] as String;
@@ -633,6 +668,8 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       ],
       const SizedBox(height:18),
       if(_reviews.isNotEmpty)...[
+        _reviewSummary(),
+        const SizedBox(height:12),
         PilotCard(child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Reviewed Datasets',style:Theme.of(context).textTheme.titleLarge),
