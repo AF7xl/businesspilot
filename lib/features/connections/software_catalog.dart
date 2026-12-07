@@ -55,6 +55,30 @@ const softwareCatalog=<SoftwareConnector>[
     availability:ConnectorAvailability.fileExport,
     guidance:'TallyPrime can export data. Start with a compatible expense CSV; automatic sync is not available.'),
   SoftwareConnector(
+    code:'foodics',name:'Foodics',category:'Restaurant POS',
+    availability:ConnectorAvailability.planned,
+    guidance:'Restaurant integration may require vendor developer access. Not connected yet.'),
+  SoftwareConnector(
+    code:'sapaad',name:'Sapaad',category:'Restaurant POS',
+    availability:ConnectorAvailability.planned,
+    guidance:'A direct integration needs approved API access. Not available yet.'),
+  SoftwareConnector(
+    code:'petpooja',name:'Petpooja',category:'Restaurant POS',
+    availability:ConnectorAvailability.planned,
+    guidance:'API access varies by customer plan and permission. We have not built this connection.'),
+  SoftwareConnector(
+    code:'gofrugal',name:'GOFRUGAL',category:'Retail POS',
+    availability:ConnectorAvailability.planned,
+    guidance:'Some integrations depend on product edition and add-ons. Not yet available.'),
+  SoftwareConnector(
+    code:'busy',name:'BUSY Accounting',category:'Accounting',
+    availability:ConnectorAvailability.fileExport,
+    guidance:'Export compatible expense records as CSV to start. Automatic sync is not available.'),
+  SoftwareConnector(
+    code:'vyapar',name:'Vyapar',category:'Accounting',
+    availability:ConnectorAvailability.planned,
+    guidance:'A general BusinessPilot direct connection has not been verified. Use compatible exports when available.'),
+  SoftwareConnector(
     code:'google_sheets',name:'Google Sheets',category:'Spreadsheets',
     availability:ConnectorAvailability.fileExport,
     guidance:'Export your expense sheet as CSV. Automatic Sheets access is not yet available.'),
