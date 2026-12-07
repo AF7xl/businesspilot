@@ -60,6 +60,17 @@ String _normalizeVatDate(String input){
       '${date.day.toString().padLeft(2,'0')}';
 }
 
+/// A manual override is accepted only after full date validation.
+/// The UI must still require the owner to confirm this value.
+bool isValidVatDateOverride(String value){
+  try{
+    _normalizeVatDate(value);
+    return true;
+  }on FormatException{
+    return false;
+  }
+}
+
 String _amount(String value,String field){
   final original=value.trim();
   // Reuse conservative locale-aware 4dp normalization. Unlike rounding
