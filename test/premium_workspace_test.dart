@@ -59,7 +59,12 @@ void main(){
       expect(find.text('Data Workspace'),findsWidgets);
       expect(find.byKey(const ValueKey('upload_expenses_tab')),findsOneWidget);
       expect(find.byKey(const ValueKey('upload_other_tab')),findsOneWidget);
-      expect(tester.takeException(),isNull);
+      final layoutError=tester.takeException();
+      if(layoutError!=null){
+        debugPrint('MOBILE LAYOUT DIAGNOSTIC: $layoutError');
+        debugDumpRenderTree();
+      }
+      expect(layoutError,isNull);
     });
   }
 
@@ -68,7 +73,7 @@ void main(){
     var signedOut=0;
     await tester.pumpWidget(app(signOut:()async{signedOut++;}));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nav_settings')));
+    await tester.tap(find.byKey(const ValueKey('mobile_account')));
     await tester.pumpAndSettle();
     expect(find.text('Business Profile'),findsOneWidget);
     expect(find.text('Developer diagnostics'),findsNothing);
