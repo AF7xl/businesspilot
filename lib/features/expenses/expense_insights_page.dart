@@ -365,6 +365,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
            _vatOverlapCandidates.length){
         throw const FormatException('Reconciliation decisions changed');
       }
+      // Do not leave an indeterminate loader running behind the owner
+      // confirmation dialog; it prevents widget animations from settling.
+      if(mounted)setState(()=>_working=false);
       final excluded=_vatSavedDecisions.where((d)=>
         d['decision']=='confirmed_duplicate').length;
       final separate=_vatSavedDecisions.where((d)=>
@@ -388,6 +391,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
           ],
         ));
       if(approved!=true||!mounted)return;
+      setState(()=>_working=true);
       final source=_selectedSheet==null||_selectedSheet=='CSV file'
         ?file:'$file [${_selectedSheet!}]';
       final dynamic response;
