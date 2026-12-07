@@ -342,6 +342,99 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     }
   }
 
+  Future<void> _importVatAfterReview()async{
+    final preview=_vatPreview;
+    final batch=_batchId;
+    final file=_filename;
+    if(preview==null||!preview.valid||batch==null||file==null||
+       _working||!_vatReadyForReviewedImport)return;
+    final basis=_vatGross?'gross':'net';
+    setState((){_working=true;_error=null;_notice=null;});
+    try{
+      final status=await _checkVatImport(preview.rows,basis);
+      if(status['success']!=true || status['read_only']!=true ||
+         status['database_writes']!=0 ||
+         status['id_conflicts'] is! List ||
+         status['possible_overlaps'] is! List ||
+         (status['id_conflicts'] as List).isNotEmpty) {
+        throw const FormatException('Preflight requires another review');
+      }
+      final checked=await _refreshVatDecisions(preview.rows,basis);
+      if(!checked||!mounted||!_vatReadyForReviewedImport||
+         (status['possible_overlaps'] as List).length!=
+           _vatOverlapCandidates.length){
+        throw const FormatException('Reconciliation decisions changed');
+      }
+      final excluded=_vatSavedDecisions.where((d)=>
+        d['decision']=='confirmed_duplicate').length;
+      final separate=_vatSavedDecisions.where((d)=>
+        d['decision']=='separate_purchase').length;
+      final approved=await showDialog<bool>(
+        context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('Approve reconciled VAT import?'),
+          content:Text('File has ${preview.rows.length} validated rows. '
+            '$separate possible matches have evidence supporting separate '
+            'purchases. $excluded confirmed duplicate record(s) will be '
+            'excluded from posting, not deleted from the source. '
+            'Only BusinessPilot expenses have been checked; bank, POS and '
+            'external accounting sources may still overlap. '
+            'Accounting treatment and VAT recoverability are not assumed. '
+            'Only continue with the business owner\'s approval.'),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx,false),
+              child:const Text('Cancel')),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),
+              child:const Text('Confirm reviewed import')),
+          ],
+        ));
+      if(approved!=true||!mounted)return;
+      final source=_selectedSheet==null||_selectedSheet=='CSV file'
+        ?file:'$file [${_selectedSheet!}]';
+      final dynamic response;
+      if(widget.vatReviewedImporter!=null){
+        response=await widget.vatReviewedImporter!(
+          batch,source,preview.rows,basis);
+      }else{
+        final client=Supabase.instance.client;
+        if(client.auth.currentSession==null)throw StateError('Sign in again');
+        response=await client.rpc('import_business_vat_expenses_reviewed',
+          params:{
+            'p_business_id':widget.businessId,'p_batch_id':batch,
+            'p_file_name':source,'p_rows':preview.rows,'p_basis':basis,
+          });
+      }
+      if(response is! Map || response['success']!=true ||
+         response['reconciled']!=true||
+         response['vat_breakdown_saved']!=true||
+         response['batch_id']!=batch||
+         response['submitted']!=preview.rows.length ||
+         response['excluded'] is! num||
+         response['imported'] is! num||
+         response['skipped'] is! num||
+         response['reviewed_decisions'] is! List){
+        throw const FormatException('Reviewed import result uncertain');
+      }
+      if(!mounted)return;
+      setState((){
+        _notice='Reviewed VAT import: ${response['imported']} added, '
+          '${response['excluded']} confirmed duplicate(s) excluded, '
+          '${response['skipped']} previously posted. '
+          'The original file and review history are preserved.';
+        _grid=null;_parsedUpload=null;_selectedSheet=null;
+        _mapping={};_validation=null;_vatPreview=null;_vatCurrency=null;
+        _vatOverlapCandidates=[];_vatSavedDecisions=[];
+        _batchId=null;_filename=null;
+      });
+      await _refresh(preserveMessage:true);
+    }catch(_){
+      if(mounted)setState(()=>_error='The reviewed import was not confirmed. '
+        'Check saved expense history before retrying; never submit a '
+        'different batch to bypass reconciliation.');
+    }finally{
+      if(mounted)setState(()=>_working=false);
+    }
+  }
+
   Future<void> _importVat() async {
     final preview=_vatPreview;
     final id=_batchId;
