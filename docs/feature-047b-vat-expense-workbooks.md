@@ -20,7 +20,7 @@ This is **not** a general tax-return calculator and does not establish VAT recov
 9. On confirmation, the existing owner-only transaction-safe expense import is invoked inside a VAT-specific SQL RPC; a separate owner-only table preserves net/VAT/gross and accounting basis. Duplicate imports do not add the same expense twice.
 10. The original financial spending summary remains separate by currency; VAT detail has its own read-only server summary and is not interpreted as a recoverable tax amount.
 
-**Idempotency limitations:** When source records contain no invoice/receipt ID, stable generated IDs include worksheet, row position, date, category and location/vendor, excluding amounts. Exact repeated files are safely idempotent, and changing an amount in place fails against the saved ID. However, **sorting, inserting or deleting rows may change identity**, so edited/reordered exports must be reviewed before import. This cannot replace a genuine stable invoice/transaction ID.
+**Idempotency limitations:** When source records contain no invoice/receipt ID, generated IDs use worksheet, date, category, location/vendor and the occurrence number for repeated descriptions, excluding amounts. Exact repeated files are idempotent, and changed amounts conflict rather than adding new expenses. Reordering unrelated rows is tolerated, but **reordering multiple otherwise identical descriptions may change their identity**, so modified exports must be checked before import. This cannot replace a genuine stable invoice/transaction ID.
 
 ## The attached NEWVAT.xlsx (inspected in the current chat)
 
