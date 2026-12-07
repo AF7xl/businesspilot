@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../core/theme/pilot_ui.dart';
 
 typedef ConnectionStatusReader = Future<Map<String,dynamic>> Function();
@@ -238,7 +237,7 @@ class _DataConnectionsPanelState extends State<DataConnectionsPanel> {
       const SizedBox(height:8),
       RadioGroup<String>(
         groupValue:_softwareType,
-        onChanged:(value){if(value!=null)setState(()=>_softwareType=value);},
+        onChanged:(value){if(value!=null){setState(()=>_softwareType=value);}},
         child:Column(children:[
           const RadioListTile<String>(
             title:Text('A billing or POS app'),
