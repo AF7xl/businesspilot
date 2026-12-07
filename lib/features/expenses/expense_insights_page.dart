@@ -796,33 +796,6 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               ?'All ${_vatPreview!.rows.length} VAT rows match their totals.'
               :'Some VAT rows need checking. Nothing was saved.',
               isError:!_vatPreview!.valid),
-            if(_vatOverlapCandidates.isNotEmpty)...[
-              const SizedBox(height:12),
-              Text('Review possible duplicate purchases',
-                style:Theme.of(context).textTheme.titleMedium),
-              const Text('Use supporting receipts or fuel logs to decide. '
-                'This review does not import expenses.'),
-              for(final candidate in _vatOverlapCandidates)
-                if(candidate['code']=='possible_within_file_overlap' &&
-                   candidate['row'] is int &&
-                   candidate['matching_source_row'] is int)
-                  Padding(padding:const EdgeInsets.only(top:7),
-                    child:OutlinedButton.icon(
-                      key:ValueKey('vat_review_row_${candidate['row']}'),
-                      onPressed:_working?null:()=>_reviewVatOverlap(candidate),
-                      icon:const Icon(Icons.fact_check_outlined),
-                      label:Text('Compare row ${candidate['row']} with '
-                        'row ${candidate['matching_source_row']}'),
-                    )),
-            ],
-            if(_vatReadyForReviewedImport)
-              Padding(padding:const EdgeInsets.only(top:10),
-                child:OutlinedButton.icon(
-                  key:const ValueKey('vat_import_after_reconciliation'),
-                  onPressed:_working?null:_importVatAfterReview,
-                  icon:const Icon(Icons.verified_user_outlined),
-                  label:const Text('Review approved import'),
-                )),
             if(_vatPreview!.dateSuggestions.length>1)
               Padding(padding:const EdgeInsets.only(top:10),
                 child:OutlinedButton.icon(
@@ -1308,6 +1281,44 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       if(_notice!=null)...[
         const SizedBox(height:12),
         PilotNotice(_notice!),
+      ],
+      if(_grid!=null && _vatPreview?.valid==true &&
+          _vatOverlapCandidates.isNotEmpty)...[
+        const SizedBox(height:12),
+        PilotCard(child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:[
+            const PilotSectionTitle('Resolve possible duplicate purchases',
+              subtitle:'The import is paused. Compare the matching '
+                'receipts here before proceeding.',
+              icon:Icons.fact_check_outlined),
+            const SizedBox(height:8),
+            for(final candidate in _vatOverlapCandidates)
+              if(candidate['code']=='possible_within_file_overlap' &&
+                 candidate['row'] is int &&
+                 candidate['matching_source_row'] is int)
+                Padding(padding:const EdgeInsets.only(top:8),
+                  child:OutlinedButton.icon(
+                    key:ValueKey('vat_review_row_${candidate['row']}'),
+                    onPressed:_working?null:()=>_reviewVatOverlap(candidate),
+                    icon:const Icon(Icons.receipt_long_outlined),
+                    label:Text('Compare row ${candidate['row']} with '
+                      'row ${candidate['matching_source_row']}'),
+                  )),
+            if(_vatReadyForReviewedImport)
+              Padding(padding:const EdgeInsets.only(top:12),
+                child:OutlinedButton.icon(
+                  key:const ValueKey('vat_import_after_reconciliation'),
+                  onPressed:_working?null:_importVatAfterReview,
+                  icon:const Icon(Icons.verified_user_outlined),
+                  label:const Text('Review approved import'),
+                )),
+            const SizedBox(height:8),
+            const Text('Mark purchases as separate only with supporting '
+              'receipts or references. Saving a review decision never '
+              'posts financial records.'),
+          ],
+        )),
       ],
       if(_grid!=null)...[
         const SizedBox(height:16),
