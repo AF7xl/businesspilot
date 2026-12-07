@@ -9,7 +9,6 @@ import 'transaction_review_flow.dart';
 import 'pending_review_panel.dart';
 import 'review_history_panel.dart';
 import '../expenses/expense_insights_page.dart';
-import '../connections/data_connections_panel.dart';
 
 enum _Section {
   overview,
@@ -2304,20 +2303,14 @@ class _HomePageState extends State<HomePage> {
                 ),
                 _navTile(
                   _Section.connections,
-                  Icons.cable_outlined,
-                  'Data Connections',
+                  Icons.file_upload_outlined,
+                  'Data Uploads',
                   isDrawer,
                 ),
                 _navTile(
                   _Section.sales,
                   Icons.show_chart_rounded,
                   'Sales Analytics',
-                  isDrawer,
-                ),
-                _navTile(
-                  _Section.expenses,
-                  Icons.receipt_long_outlined,
-                  'Expense Analysis',
                   isDrawer,
                 ),
                 _navTile(
@@ -2460,11 +2453,11 @@ class _HomePageState extends State<HomePage> {
       case _Section.overview:
         return 'Overview';
       case _Section.connections:
-        return 'Data Connections';
+        return 'Data Uploads';
       case _Section.sales:
         return 'Sales Analytics';
       case _Section.expenses:
-        return 'Expense Analysis';
+        return 'Data Uploads';
       case _Section.products:
         return 'Products';
       case _Section.analyst:
@@ -3230,15 +3223,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Customer-first landing page. Keep legacy connection diagnostics
-  /// available for administrators without showing them by default.
-  Widget _dataHub() {
-    return DataConnectionsPanel(
-      businessId: widget.business['id'] as String,
-      onExpenseImport: () => _navigate(_Section.expenses),
-      advancedTools: _connections(),
-    );
-  }
+  /// File-first BusinessPilot pilot. Integration workflows are postponed
+  /// until a customer has a verified provider requirement.
+  Widget _dataHub() => ExpenseInsightsPage(
+    businessId: widget.business['id'] as String,
+  );
 
   Widget _salesHome() {
     return Column(
