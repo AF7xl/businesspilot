@@ -9,6 +9,7 @@ import 'transaction_review_flow.dart';
 import 'pending_review_panel.dart';
 import 'review_history_panel.dart';
 import '../expenses/expense_insights_page.dart';
+import '../connections/data_connections_panel.dart';
 
 enum _Section {
   overview,
@@ -2304,19 +2305,19 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.connections,
                   Icons.cable_outlined,
-                  'Add data',
+                  'Data Connections',
                   isDrawer,
                 ),
                 _navTile(
                   _Section.sales,
                   Icons.show_chart_rounded,
-                  'Sales',
+                  'Sales Analytics',
                   isDrawer,
                 ),
                 _navTile(
                   _Section.expenses,
                   Icons.receipt_long_outlined,
-                  'Spending',
+                  'Expense Analysis',
                   isDrawer,
                 ),
                 _navTile(
@@ -2459,11 +2460,11 @@ class _HomePageState extends State<HomePage> {
       case _Section.overview:
         return 'Overview';
       case _Section.connections:
-        return 'Add data';
+        return 'Data Connections';
       case _Section.sales:
-        return 'Sales';
+        return 'Sales Analytics';
       case _Section.expenses:
-        return 'Spending';
+        return 'Expense Analysis';
       case _Section.products:
         return 'Products';
       case _Section.analyst:
@@ -3232,57 +3233,10 @@ class _HomePageState extends State<HomePage> {
   /// Customer-first landing page. Keep legacy connection diagnostics
   /// available for administrators without showing them by default.
   Widget _dataHub() {
-    return Column(
-      crossAxisAlignment:CrossAxisAlignment.start,
-      children:[
-        Text('Add your business data',
-          style:Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height:7),
-        Text('Your data helps BusinessPilot show what is happening '
-          'and what you can improve.',
-          style:Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height:18),
-        Container(
-          width:double.infinity,
-          padding:const EdgeInsets.all(22),
-          decoration:_cardDecoration(),
-          child:Column(
-            crossAxisAlignment:CrossAxisAlignment.start,
-            children:[
-              const Icon(Icons.receipt_long_outlined,
-                color:AppColors.gold,size:28),
-              const SizedBox(height:12),
-              Text('Start with your expenses',
-                style:Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height:5),
-              Text('Add a CSV file of what you spent. We will '
-                'organize it and show you simple insights.',
-                style:Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height:14),
-              FilledButton.icon(
-                onPressed:()=>_navigate(_Section.expenses),
-                icon:const Icon(Icons.arrow_forward_rounded,size:18),
-                label:const Text('Add expenses'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height:14),
-        Container(
-          decoration:_cardDecoration(),
-          child:ExpansionTile(
-            leading:const Icon(Icons.settings_input_component_outlined,
-              color:AppColors.blue),
-            title:const Text('Advanced connections and tools'),
-            subtitle:const Text('For POS connections, sales-file checks, '
-              'and technical setup.'),
-            children:[Padding(
-              padding:const EdgeInsets.all(16),
-              child:_connections(),
-            )],
-          ),
-        ),
-      ],
+    return DataConnectionsPanel(
+      businessId: widget.business['id'] as String,
+      onExpenseImport: () => _navigate(_Section.expenses),
+      advancedTools: _connections(),
     );
   }
 
@@ -3290,7 +3244,7 @@ class _HomePageState extends State<HomePage> {
     return Column(
       crossAxisAlignment:CrossAxisAlignment.start,
       children:[
-        Text('Understand your sales',
+        Text('Sales Analytics',
           style:Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height:7),
         Text('See sales that have been checked and added to your reports.',
@@ -3353,7 +3307,7 @@ class _HomePageState extends State<HomePage> {
         _eyebrow('BUSINESS OVERVIEW'),
         const SizedBox(height: 9),
         Text(
-          'Your business, made clearer.',
+          'Business Overview',
           style: TextStyle(color: AppColors.muted, fontSize: 17),
         ),
         const SizedBox(height: 3),
