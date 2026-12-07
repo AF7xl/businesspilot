@@ -103,7 +103,7 @@ class _AuthPageState extends State<AuthPage> {
                                 const SizedBox(height: 45),
                               ],
                               Text(
-                                _login ? 'Welcome home' : 'Your business starts here',
+                                _login ? 'Welcome to BusinessPilot' : 'Your business starts here',
                                 style: const TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.w800,
