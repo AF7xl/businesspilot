@@ -31,7 +31,7 @@ Updated: 2026-12-07 (UAE time)
 
 ### Flutter verification
 - CI run at commit `9684f15` passed Flutter static analysis and 85 tests prior to this session.
-- Subsequent CI runs after backend UI changes: check the newest run on this branch before declaring green. A pending run does not count as passing.
+- CI at commit `abfdea4b` passed after fixing the CSV fixture used by the new confirmed-mapping widget test. CI also passed on commit `1b7fc350` for the classification, mapping, review persistence, and deduplicated coverage UI. Latest regression test for unavailable review RPC must still pass on the newest commit before declaring final branch green.
 - No real-browser or real-device staging walkthrough verified for new mapping review workflow.
 
 ### Not complete / release blockers
@@ -47,3 +47,9 @@ Updated: 2026-12-07 (UAE time)
 
 ## Safe next step
 Finish checks for latest CI and user-facing staging workflow; then implement correction/revalidation plus approved type-specific analysis and reconciliation. Do not count invoices, quotations or payments as sales solely because their monetary fields are present.
+
+## Additional integration verification, 2026-12-07
+- Rollback-only staging fixture `superbase/tests/050_universal_dataset_reviews_rollback.sql` executed successfully: 1 valid reviewed row, 2 quarantined rows (duplicate and invalid numeric format), repeat review returns identical ID, invalid mapping rejected, unauthorized review read denied. Test transaction rolled back.
+- Confirmed staging database retains 0 business_dataset_reviews outside test transactions; no test rows were left behind.
+- Compatibility: review-history fetch failure now leaves original uploaded files visible and shows a non-destructive warning. New Flutter regression test added.
+- Remaining checks include latest CI green, real authenticated HTTP/RLS integration, real-device preview, and the broader cleaning/financial reconciliation functionality; do **not** mark Milestone 2 complete.
