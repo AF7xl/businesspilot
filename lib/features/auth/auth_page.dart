@@ -59,14 +59,14 @@ class _AuthPageState extends State<AuthPage> {
           setState(() {
             _login = true;
             _password.clear();
-            _feedback = 'Account request submitted. If confirmation is required, check your email and verify it before signing in.';
+            _feedback = 'Check your email to finish creating your account.';
           });
         }
       }
     } on AuthException catch (error) {
       if (mounted) setState(() => _feedback = error.message);
     } catch (_) {
-      if (mounted) setState(() => _feedback = 'Unable to connect right now. Check your internet connection and try again.');
+      if (mounted) setState(() => _feedback = 'We couldn’t connect. Check your internet and try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -92,7 +92,7 @@ class _AuthPageState extends State<AuthPage> {
                         vertical: 36,
                       ),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
+                        constraints: const BoxConstraints(maxWidth: 430),
                         child: Form(
                           key: _formKey,
                           child: Column(
@@ -103,7 +103,7 @@ class _AuthPageState extends State<AuthPage> {
                                 const SizedBox(height: 45),
                               ],
                               Text(
-                                _login ? 'Welcome back' : 'Create your account',
+                                _login ? 'Welcome home' : 'Your business starts here',
                                 style: const TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.w800,
@@ -114,12 +114,12 @@ class _AuthPageState extends State<AuthPage> {
                               const SizedBox(height: 10),
                               Text(
                                 _login
-                                    ? 'Sign in to see what your business is telling you.'
-                                    : 'Start turning your sales data into smarter decisions.',
+                                    ? 'See what matters in your business, all in one place.'
+                                    : 'Your numbers, made simple. Start with your business.',
                                 style: const TextStyle(fontSize: 15, color: AppColors.muted),
                               ),
                               const SizedBox(height: 34),
-                              const Text('Work email', style: TextStyle(fontWeight: FontWeight.w600)),
+                              const Text('Email address', style: TextStyle(fontWeight: FontWeight.w600)),
                               const SizedBox(height: 9),
                               TextFormField(
                                 controller: _email,
@@ -128,7 +128,7 @@ class _AuthPageState extends State<AuthPage> {
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
                                 decoration: const InputDecoration(
-                                  hintText: 'you@company.com',
+                                  hintText: 'you@example.com',
                                   prefixIcon: Icon(Icons.mail_outline_rounded),
                                 ),
                                 validator: (value) {
@@ -203,7 +203,7 @@ class _AuthPageState extends State<AuthPage> {
                               const Divider(color: AppColors.border),
                               const SizedBox(height: 12),
                               const Text(
-                                'Your business data stays private to your account. Business access controls will be configured during setup.',
+                                'Your business information is private and protected.',
                                 style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5),
                                 textAlign: TextAlign.center,
                               ),
@@ -246,7 +246,7 @@ class _Logo extends StatelessWidget {
           style: TextStyle(
             color: dark ? AppColors.navy : Colors.white,
             fontSize: 21,
-            letterSpacing: -0.4,
+            letterSpacing: -0.6,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -350,7 +350,7 @@ class _BrandPanel extends StatelessWidget {
                                   SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      'Business insights',
+                                      'A clearer view of your business',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontWeight:
@@ -366,19 +366,19 @@ class _BrandPanel extends StatelessWidget {
                                 icon: Icons
                                     .stacked_line_chart_rounded,
                                 label:
-                                'See sales trends clearly',
+                                'See how your business is doing',
                               ),
                               SizedBox(height: 12),
                               _FeatureItem(
                                 icon: Icons.hub_outlined,
-                                label: 'Connect data sources',
+                                label: 'Add a file or connect your system',
                               ),
                               SizedBox(height: 12),
                               _FeatureItem(
                                 icon:
                                 Icons.auto_awesome_outlined,
                                 label:
-                                'Understand what to improve',
+                                'Know what to check next',
                               ),
                             ],
                           ),
@@ -388,7 +388,7 @@ class _BrandPanel extends StatelessWidget {
                   ),
 
                   Text(
-                    'BusinessPilot • Built for growing businesses',
+                    'BusinessPilot · Clarity for every business',
                     style: TextStyle(
                       color: Colors.white.withValues(
                         alpha: 0.65,
@@ -415,7 +415,7 @@ class _FeatureItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFFBFDBFE), size: 20),
+        Icon(icon, color: const Color(0xFFE9D5AE), size: 20),
         const SizedBox(width: 12),
         Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
       ],
