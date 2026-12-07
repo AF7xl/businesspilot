@@ -252,8 +252,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             '${overlaps.length} possible overlaps, '
             '${conflicts.length} conflicting IDs. '
             '${rows.isEmpty?'':'Affected source rows: ${rows.join(', ')}. '}'
-            '\\n${describeExpenseOverlapCandidates(overlaps,conflicts)}'
-            '\\nCompare these source records with their original '
+            '\n${describeExpenseOverlapCandidates(overlaps,conflicts)}'
+            '\nCompare these source records with their original '
             'invoices or receipts. No financial records were imported.');
         }
         return;
@@ -382,8 +382,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             '${overlaps.length} possible overlaps, '
             '${conflicts.length} conflicting IDs. '
             '${affected.isEmpty?'':'Source rows: ${affected.join(', ')}. '}'
-            '\\n${describeExpenseOverlapCandidates(overlaps,conflicts)}'
-            '\\nCompare the original source receipts before posting. '
+            '\n${describeExpenseOverlapCandidates(overlaps,conflicts)}'
+            '\nCompare the original source receipts before posting. '
             'Nothing was imported.');
         }
         return;
