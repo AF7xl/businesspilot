@@ -77,3 +77,11 @@ BusinessPilot accepts heterogeneous business datasets, not merely sales/expenses
 - Date format/timezone and status semantics, money precision/rounding, negative/credit amount rules, and source-specific identity checks.
 - Row-level quarantine and corrections, atomic normalized import, idempotency, cross-source reconciliation and complete integration/UI tests.
 - Complete Milestone 1 open acceptance tasks and independent review before milestone closure.
+
+## Verification update — 2026-12-07
+
+- User reported local test commands **PASS** following correction of legacy Save button assertions in `test/general_data_page_test.dart`.
+- Independently verified GitHub Actions run [47819458577](https://github.com/AF7xl/businesspilot/actions/runs/47819458577) **success** on commit `a96ce675cbca2b5a652f87a8d2e1fe7236eb36a5` (Flutter static analysis and widget/unit tests).
+- The first mapping and cleaning **preview** is now verified at automated-test level, not at staging/end-to-end level. The cleanup preview does not persist confirmed mappings or cleaned financial rows.
+- Remaining blockers: earlier Milestone 1 manual acceptance, VAT workbook row-level diagnosis, backend mapping persistence/RLS, safe normalized ingestion and cross-source financial reconciliation.
+- Next safe step: implement versioned, explicitly confirmed mappings and staging-only persistence with tenant isolation and idempotency tests; no production data modification without review.
