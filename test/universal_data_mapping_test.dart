@@ -52,6 +52,22 @@ void main() {
     expect(validColumnRoles([DataRole.money, DataRole.money]), isTrue);
   });
 
+  test('VAT numeric errors expose original values without changing them', () {
+    final source=<List<String>>[
+      ['10.00','-','10.00'],
+      ['20.00','5%','21.00'],
+    ];
+    final result=reviewMappedRows(
+      ['INV AMT','VAT','TOT AMOUNT'],source,
+      [DataRole.money,DataRole.money,DataRole.money],
+      DecimalConvention.dot);
+    expect(result.issues.length,2);
+    expect(result.issues.map((issue)=>issue.originalValue).toList(),
+      ['-','5%']);
+    expect(result.issues.first.column,'VAT');
+    expect(source.first[1],'-');
+  });
+
   test('invalid table shape cannot reach review', () {
     expect(() => reviewMappedRows(['A'], [['1', '2']],
       [DataRole.money], DecimalConvention.dot), throwsFormatException);
