@@ -156,3 +156,35 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - New `superbase/migrations/061_vat_overlap_source_row_evidence.sql` adds `matching_source_row` to same-file candidates; **applied staging only**, tested in rollback-only SQL: row 3 matched row 2, read-only result retained.
 - New `lib/features/expenses/expense_overlap_explanations.dart` displays whether a match is same-file or previously posted, with source row linkage when known. `ExpenseInsightsPage` displays that evidence and continues to block posting. Added unit tests in `test/expense_overlap_explanations_test.dart`.
 - No financial posting, production changes, or permissions relaxed. Latest Flutter CI for these commits pending; real source record 47 still requires manual comparison of underlying business receipt/invoice and matching candidate. Manual evidence-based resolution workflow is NOT implemented.
+
+## Milestone 2 — Evidence-based same-file VAT reconciliation (2026-12-07)
+
+### Source issue and requirements
+- User demonstrated a **real file** where row 47 resembled row 43 (same date, merchant, currency and amounts) and correctly noted that a driver can legitimately buy fuel twice in one day for the same amount.
+- Matching descriptive fields are a **possible overlap only**, never proof of a duplicate. Owner must inspect receipts or another supporting reference.
+- Production and the real `NEWVAT.xlsx` financial ledger have **not** been altered in this implementation.
+
+### Implementation and commits (isolated branch `feature/049-universal-data-profiling`)
+- Migration `062_audited_vat_overlap_decisions.sql`: owner-authorized, immutable, RLS-protected decisions for **only verified same-file candidates**, tied to exact source hash, basis, source/matching row numbers and IDs. Decisions: separate_purchase (receipt/time reference mandatory), confirmed_duplicate, needs_review. No posting on decision save.
+- Migration `063_vat_overlap_decision_revision_order.sql`: monotonic audit revision fixes a test-discovered issue where two decisions in one transaction shared a timestamp and the earlier decision could appear newest.
+- Migration `064_verified_vat_reconciled_import.sql`: a **separate**, audited reviewed VAT import RPC. Recomputes candidates server-side under tenant lock; refuses cross-file collisions, conflicts, missing or pending decisions, stale source hashes, and unapproved import. Includes validated distinct purchases, excludes confirmed duplicates without altering source data, stores reviewed batch audit, preserves tax breakdowns, enforces idempotency. Core helper resides in `bp_private` with authenticated/anon EXECUTE and schema USAGE denied. Original import endpoint remains strict.
+- Migration `065_reviewed_vat_replay_result_contract.sql`: consistent `reconciled:true` flag on idempotent replay.
+- Flutter: `vat_overlap_decision_dialog.dart` and `expense_insights_page.dart` now show both matching source rows, require reason and evidence reference for a separate purchase, save an auditable review (not an import), fetch persisted owner decisions, unlock a **separately confirmed** reviewed-import flow only after all same-file pairs are resolved. Cross-file/posting conflicts remain blocked.
+- Added `test/vat_expense_page_test.dart` widget scenarios for review-only decisions and two-stage reviewed import confirmation.
+- Added reproducible `superbase/tests/065_vat_reconciled_purchases_rollback.sql` for separate purchases, confirmed duplicate exclusion, exact replay, unauthorized access, VAT detail and accounting audit.
+- Fixed temporary indeterminate loader during final confirmation in commit `aa836b04` after widget CI identified an animation timeout.
+
+### Staging verification
+- Applied `bp_062`, `bp_063`, `bp_064` and `bp_065` to **BusinessPilot-staging** (`jebtzfbywaemiwargyxb`) only.
+- Transaction-rolled-back synthetic staging tests PASSED: no decision -> import denied; two genuine same-day purchases -> 2 expense and 2 VAT details; confirmed repeated row -> 1 expense, 1 excluded; exact batch replay -> idempotent; forged candidate/evidence-free decision denied; owner-only audit; same-transaction decisions select correct latest revision.
+- Actual `SET LOCAL ROLE authenticated` test PASSED for owner-reviewed import; nonowner could not write a decision.
+- Verified via privilege queries: `bp_private` unavailable to authenticated users; private posting helper EXECUTE denied; reviewed public RPC denied to anon; audit tables have RLS.
+- Verified staging persisted counts after rollback: 5 existing expenses, 4 existing batches, 0 VAT expense tax postings, 0 overlap decisions, 0 reconciled batches. **No real financial data was posted.**
+- Flutter CI: earlier `9c7ebc2f` run had **109 passing, 1 failing** test due to persistent progress indicator during confirmation; `aa836b04` corrected that UX behavior. **Latest post-fix CI requires confirmation before acceptance**.
+
+### Remaining gates
+- Manual browser/staging acceptance with *synthetic* duplicates, device-width testing and user-readable error/evidence flow.
+- Independently verify source receipts/transaction time for actual row 43 and row 47. No assumption of duplicate/separate status.
+- Cross-file, POS, bank and external accounting reconciliation still requires an evidence-based owner workflow; reviewed import deliberately refuses these.
+- VAT recoverability/accounting basis must be confirmed by owner; existing security advisor warnings and prior Milestone 1 acceptance remain open.
+- Do not mark Milestone 2 complete, merge, or deploy to production until all release gates pass.
