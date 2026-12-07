@@ -1,0 +1,59 @@
+import 'package:businesspilot/features/uploads/vat_import.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main(){
+  const header=['DATE','EXPENSE','WHERE','INV AMT','VAT','TOT AMOUNT',
+    'Column7','Column8'];
+  final rows=<List<String>>[
+    header,
+    ['46063','PETROL','10695','127.22','6.361','133.581','',''],
+    ['31/10/2026','CAR WASH','NAS VILLA','47.62','2.381','50.001','',''],
+    ['2026-03-10','TOOLS','SUPREME','180','9','189','',''],
+  ];
+
+  test('recognizes users VAT sheet and handles Excel and dd/mm dates',(){
+    expect(isVatWorkbook(rows),isTrue);
+    final p=prepareVatExpenses(rows,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(p.valid,isTrue);
+    expect(p.rows.length,3);
+    expect(p.rows.first['date'],'2026-02-10');
+    expect(p.rows[1]['date'],'2026-10-31');
+    expect(p.rows.first['vat_amount'],'6.3610');
+    expect(p.rows.first['gross_amount'],'133.5810');
+    expect(p.rows.first['amount'],'133.5810');
+    expect(p.rows.first['external_id'],startsWith('VAT-'));
+  });
+  test('before-VAT basis keeps all amounts but changes expense value',(){
+    final p=prepareVatExpenses(rows,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:false);
+    expect(p.valid,isTrue);
+    expect(p.rows.first['amount'],'127.2200');
+    expect(p.rows.first['vat_amount'],'6.3610');
+    expect(p.rows.first['gross_amount'],'133.5810');
+  });
+  test('reupload ID is stable; edited monetary amount keeps same ID',(){
+    final a=prepareVatExpenses(rows,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    final edited=rows.map((r)=>List<String>.of(r)).toList();
+    edited[1][3]='130';
+    edited[1][5]='136.361';
+    final b=prepareVatExpenses(edited,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(a.rows.first['external_id'],b.rows.first['external_id']);
+  });
+  test('a mismatched VAT total blocks the entire import',(){
+    final bad=rows.map((r)=>List<String>.of(r)).toList();
+    bad[2][5]='99';
+    final p=prepareVatExpenses(bad,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(p.valid,isFalse);
+    expect(p.rows,isEmpty);
+    expect(p.errors.single,contains('Row 3'));
+  });
+  test('currency must be confirmed before the import',(){
+    final p=prepareVatExpenses(rows,worksheet:'Sheet1',
+      currency:'',includeVatInExpense:true);
+    expect(p.valid,isFalse);
+  });
+}
