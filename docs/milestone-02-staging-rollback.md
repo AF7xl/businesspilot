@@ -41,3 +41,14 @@ Reviewed rows and their corrected versions **are not accounting postings**. Quot
 - Synthetic rollback-only tests `057_vat_preflight_replay_overlap_rollback.sql`, `058_vat_infile_duplicate_rollback.sql`, `060_expense_preflight_replay_rollback.sql`, and `061_authenticated_role_vat_import_rollback.sql` verify owner execution, repeated import, VAT detail atomicity, and duplicate blocking without persistent test records. Staging direct authenticated role and cross-owner denied execution were also checked.
 - If a regression affects posting, **do not revert SQL by dropping tables or rewriting posted rows**. With approval, stop the UI path, and in staging revoke `EXECUTE` on `import_business_vat_expenses(uuid,uuid,text,jsonb,text)` and `import_business_expenses(uuid,uuid,text,jsonb)` from `authenticated` as an emergency non-destructive kill switch. This disables posting for all tenant users, so obtain approval and communicate the outage. Leave read-only inspections available for diagnosis. Restoration requires an accepted patch and fresh authenticated-role and rollback tests.
 - Known unresolved security advisor warnings: leaked-password protection disabled in staging and callable owner-checked SECURITY DEFINER functions. Independent audit required before production signoff.
+
+## Reviewed same-file VAT overlap decisions (migrations 062–065)
+- Only staging currently includes the decision/audit tables and reviewed import RPC; no production deployment.
+- The existing `import_business_vat_expenses` endpoint remains strict. The new `import_business_vat_expenses_reviewed` endpoint requires exact source hash and matching candidate pairs with recorded owner decisions; cross-file overlaps cannot be approved through this path.
+- If a serious issue appears, **do not delete decisions or posted rows**. With approval, disable only new reviewed posting in staging:
+  `REVOKE EXECUTE ON FUNCTION public.import_business_vat_expenses_reviewed(uuid,uuid,text,jsonb,text) FROM authenticated;`
+- This allows owner decision history to remain readable for investigation. Re-enable only after code review, fresh authenticated-role tenant-isolation and full synthetic posting/replay tests:
+  `GRANT EXECUTE ON FUNCTION public.import_business_vat_expenses_reviewed(uuid,uuid,text,jsonb,text) TO authenticated;`
+- Keep `bp_private.import_business_expenses_approved` inaccessible to anon/authenticated (no schema USAGE and no EXECUTE). A regression in those permissions is a release blocker.
+- Do not backfill or change existing posted expenses automatically. Confirmed duplicate exclusions are preserved as source rows plus audited review decisions, not deleted records.
+- Any real-data test with `NEWVAT.xlsx` must stop before the final posting confirmation unless the owner separately authorizes the actual import and the VAT basis/source reconciliation have been approved.
