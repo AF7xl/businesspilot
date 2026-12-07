@@ -52,7 +52,7 @@ void main() {
 
       await tester.tap(find.text('Choose a file'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('All 2 rows look good.'),findsOneWidget);
+      expect(find.textContaining('Your 2 rows look good.'),findsOneWidget);
       expect(find.text('Add these expenses'),findsOneWidget);
 
       await tester.ensureVisible(find.text('Add these expenses'));
