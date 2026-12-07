@@ -16,7 +16,8 @@ Business owners in **retail, services, construction, consultancy and other indus
 5. **Preview normalized rows** → sees valid count, first five records, and error guidance.
 6. **Explicit Confirm import** → uses a unique batch ID, atomic database RPC, owner check, full backend validation, source receipt ID idempotency, rejects conflicts rather than silently overwriting costs. A previously accepted identical batch replay returns its previous outcome.
 7. **Expense insights** → separately displays currency totals, counts, category breakdown, monthly trends and last five imports. Never adds AED+INR together. Does NOT claim to compute net profit without revenue and other costs.
-8. **Refresh insights** → reloads securely, without another import.
+8. **Plain-language expense findings** → identifies the largest spending category as a percentage of each currency's total and flags notable change only between consecutive months, with evidence and completeness warnings. Never claims guaranteed savings.
+9. **Refresh insights** → reloads securely, without another import.
 
 ### Security and correctness
 - `public.business_expenses` and `public.business_expense_import_batches` have RLS; authenticated users may SELECT only rows belonging to businesses they own.
@@ -38,7 +39,7 @@ Business owners in **retail, services, construction, consultancy and other indus
   - other-business user denied analytics/import
   - AED 125.50 and INR 20 remain distinct currency totals
   - test left zero persistent synthetic records
-- Flutter test: `test/expense_csv_test.dart` — CSV mapping, quoted fields, duplicated IDs, dates, amounts, UTF-8, row limits and malformed input.
+- Flutter tests: `test/expense_csv_test.dart` — CSV mapping, quoted fields, duplicated IDs, dates, amounts, UTF-8, row limits and malformed input; `test/expense_insights_page_test.dart` — file selection, cancellation, final confirmation, refresh and rejection before backend; `test/expense_findings_test.dart` — evidence-based category proportions and consecutive-month comparisons.
 - GitHub Actions `flutter analyze --no-fatal-infos` and `flutter test` should pass before acceptance. Existing deprecation-only informational diagnostics are nonfatal, actual analyzer errors/warnings are fatal.
 
 ## Complete manual acceptance routine (ONE TIME)
