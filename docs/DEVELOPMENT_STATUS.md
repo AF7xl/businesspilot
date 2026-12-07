@@ -202,3 +202,9 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - Commit `cc990f73`: enclosed five reported `if` statements in braces in `expense_insights_page.dart` (lines formerly 312, 316, 338, 350 and 434). No import logic or database migration modified.
 - Before these new commits, branch CI at `018b5659` passed with newer Flutter SDK; **latest fix-specific CI and user's local Flutter 3.7.2 analyze/test remain unverified** as of this note. Do not claim full Milestone 2 acceptance or production readiness.
 - Next QA: user pulls `feature/049-universal-data-profiling`, runs `flutter analyze`, `flutter test`; confirm output with the installed Flutter version and complete staging UI approval without posting actual customer expenses.
+
+## VAT reconciliation action visibility — 2026-12-07
+- User screenshot repeated the safe warning: **1 possible same-file overlap, row 47 resembles row 43**. Nothing was imported. This is expected candidate detection, not a confirmed duplicate.
+- UI diagnosis: review action was rendered deeper in `_preview()` while the blocking message appeared above upload card; customers saw no immediate path forward.
+- Commit `5f22741f`: moved matching-row **Compare row 47 with row 43** review CTA and separately gated **Review approved import** action into a dedicated card immediately beneath the top message, leaving backend guards intact and avoiding duplicate controls in VAT preview.
+- Previous Flutter CI and lint-fix CI passed through `6be8744d`. New action-placement commit needs its own CI and browser-width acceptance. No real business data or production changes.
