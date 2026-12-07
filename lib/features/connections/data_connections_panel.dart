@@ -217,8 +217,10 @@ class _DataConnectionsPanelState extends State<DataConnectionsPanel> {
         TextButton.icon(
           onPressed:() async {
             final opened=await (widget.openExternal??_open)(_pendingAuthorization!);
-            if(mounted&&!opened)setState(()=>
-              _error='The browser could not open. Please try again.');
+            if(mounted&&!opened) {
+              setState(()=>
+                _error='The browser could not open. Please try again.');
+            }
           },
           icon:const Icon(Icons.open_in_new,size:17),
           label:const Text('Open Loyverse'),
