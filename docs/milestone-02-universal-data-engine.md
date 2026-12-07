@@ -60,3 +60,20 @@ BusinessPilot accepts heterogeneous business datasets, not merely sales/expenses
 - The new universal classifier currently lives in `GeneralDataPage`; existing expense/VAT posting was *not* replaced. This is not evidence of a production regression.
 - UX improvement committed: expand VAT error details by default (`expense_insights_page.dart`). This is presentation only; does not bypass financial validation.
 - **Pending:** actual row-level error messages or anonymized workbook, Flutter analyze/test, VAT workbook staging test, diagnosis/fix if valid financial records are incorrectly rejected. Do not post partial or unverified figures.
+
+## Next safe slice — user-confirmed mapping and reversible cleanup preview (2026-12-07)
+
+**GitHub branch:** `feature/049-universal-data-profiling`, draft PR #6. The prior VAT screenshot root cause remains unknown until row errors/anonymized source are reviewed; no VAT validation was bypassed.
+
+- `lib/features/uploads/universal_data_mapping.dart`: human-selected column roles and dot/comma decimal conventions, strict grouped numeric preview, row/column errors, non-destructive source preservation. Does not change source files or post financial data.
+- `lib/features/uploads/general_data_page.dart`: user picks record category and checks column roles; sees proposed cleanup count, invalid-row details, first-five-row changed values. Controls are preview-only and are **not persisted** with generic datasets. The Save button explicitly saves **original, uncleaned** data through the previously authorized generic storage function.
+- `test/universal_data_mapping_test.dart`: tests reversible changes, decimal conventions, invalid grouping, date preservation, and conflicting mapping rejection.
+- CI workflow extended to run Flutter checks for this feature branch. See GitHub Actions; **do not mark verified until result is green**.
+- Supabase migrations, live credentials, production rows, and existing VAT financial validation have not been changed.
+
+### Still required before actual cleaning/import
+
+- Persist owner-confirmed mappings and source versions with protected RLS and auditable schema migrations, independently tested in staging.
+- Date format/timezone and status semantics, money precision/rounding, negative/credit amount rules, and source-specific identity checks.
+- Row-level quarantine and corrections, atomic normalized import, idempotency, cross-source reconciliation and complete integration/UI tests.
+- Complete Milestone 1 open acceptance tasks and independent review before milestone closure.
