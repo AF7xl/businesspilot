@@ -189,10 +189,13 @@ class _AuthPageState extends State<AuthPage> {
                                       ),
                               ),
                               const SizedBox(height: 23),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment:WrapAlignment.center,
+                                crossAxisAlignment:WrapCrossAlignment.center,
+                                spacing:4,
                                 children: [
-                                  Text(_login ? 'New to BusinessPilot?' : 'Already have an account?', style: const TextStyle(color: AppColors.muted)),
+                                  Text(_login ? 'New to BusinessPilot?' : 'Already have an account?',
+                                    style: const TextStyle(color: AppColors.muted)),
                                   TextButton(
                                     onPressed: _loading ? null : _toggleMode,
                                     child: Text(_login ? 'Create account' : 'Sign in'),
@@ -241,15 +244,17 @@ class _Logo extends StatelessWidget {
           child: const Icon(Icons.insights_rounded, color: Colors.white, size: 24),
         ),
         const SizedBox(width: 12),
-        Text(
+        Flexible(child:Text(
           'BusinessPilot',
+          maxLines:1,
+          overflow:TextOverflow.ellipsis,
           style: TextStyle(
             color: dark ? AppColors.navy : Colors.white,
             fontSize: 21,
             letterSpacing: -0.6,
             fontWeight: FontWeight.w800,
           ),
-        ),
+        )),
       ],
     );
   }
