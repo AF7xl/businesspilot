@@ -420,7 +420,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               isError:!_vatPreview!.valid),
             if(_vatPreview!.errors.isNotEmpty)
               ExpansionTile(
-                initiallyExpanded:false,
+                key:ValueKey('vat_validation_errors_${_selectedSheet ?? 'sheet'}'),
+                initiallyExpanded:true,
                 tilePadding:EdgeInsets.zero,
                 title:Text('${_vatPreview!.errors.length} item(s) need review',
                   style:Theme.of(context).textTheme.titleMedium),
