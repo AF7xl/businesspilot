@@ -72,31 +72,34 @@ MappingReview reviewMappedRows(List<String> headers, List<List<String>> rows,
 }
 
 String? _canonicalDecimal(String input, DecimalConvention convention) {
-  // Reject symbols, signs mixed into numbers, exponent notation and
-  // inconsistent grouping. No implicit currency conversion.
-  final negative = input.startsWith('-');
-  final unsigned = negative ? input.substring(1) : input;
-  if (unsigned.isEmpty) return null;
-  String integral;
-  String? fraction;
-  if (convention == DecimalConvention.dot) {
-    final m = RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\.([0-9]+))?$')
-        .firstMatch(unsigned);
-    if (m == null) return null;
-    final split = unsigned.split('.');
-    integral = split.first.replaceAll(',', '');
-    fraction = split.length == 2 ? split.last : null;
-  } else {
-    final m = RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)(?:,([0-9]+))?$')
-        .firstMatch(unsigned);
-    if (m == null) return null;
-    final split = unsigned.split(',');
-    integral = split.first.replaceAll('.', '');
-    fraction = split.length == 2 ? split.last : null;
+  // Original values are never changed. Long decimal tails are normalized only
+  // if the exact decimal is within 0.0000000001 of a four-decimal value.
+  // BigInt avoids introducing another floating-point rounding error.
+  final negative=input.startsWith('-');
+  final unsigned=negative?input.substring(1):input;
+  if(unsigned.isEmpty || unsigned.length>55)return null;
+  final pattern=convention==DecimalConvention.dot
+    ?RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\.[0-9]{1,20})?$')
+    :RegExp(r'^(?:[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)(?:,[0-9]{1,20})?$');
+  if(!pattern.hasMatch(unsigned))return null;
+  final separator=convention==DecimalConvention.dot?'.':',';
+  final parts=unsigned.split(separator);
+  final integral=parts[0].replaceAll(convention==DecimalConvention.dot?',':'.','');
+  final fraction=parts.length==2?parts[1]:'';
+  if(integral.length>15)return null;
+  if(fraction.length<=4){
+    return '${negative?'-':''}$integral${fraction.isEmpty?'':'.$fraction'}';
   }
-  if (integral.length > 15 || (fraction?.length ?? 0) > 4) return null;
-  final candidate = '${negative ? '-' : ''}$integral${fraction == null ? '' : '.$fraction'}';
-  final value = double.tryParse(candidate);
-  if (value == null || !value.isFinite) return null;
-  return candidate;
+  final base=BigInt.from(10);
+  final fractionBase=base.pow(fraction.length);
+  final absolute=BigInt.parse(integral)*fractionBase+BigInt.parse(fraction);
+  final divisor=base.pow(fraction.length-4);
+  final rounded=(absolute+divisor~/BigInt.from(2))~/divisor;
+  final difference=(absolute-rounded*divisor).abs();
+  // Any meaningful fifth decimal, e.g. 5.95251, is rejected.
+  if(difference*base.pow(10)>fractionBase)return null;
+  final major=(rounded~/BigInt.from(10000)).toString();
+  final minor=(rounded%BigInt.from(10000)).toString().padLeft(4,'0');
+  final sign=negative&&rounded!=BigInt.zero?'-':'';
+  return '$sign$major.$minor';
 }
