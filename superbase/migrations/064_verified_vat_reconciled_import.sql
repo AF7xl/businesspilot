@@ -245,6 +245,12 @@ BEGIN
    IF v_result IS NULL THEN RAISE EXCEPTION 'Missing reviewed batch records'; END IF;
    RETURN v_result;
  END IF;
+ -- Never attach a new reviewed audit to an earlier standard import batch.
+ IF EXISTS(SELECT 1 FROM public.business_expense_import_batches b
+   WHERE b.business_id=p_business_id AND b.id=p_batch_id) THEN
+   RAISE EXCEPTION 'Batch already used without this reviewed approval'
+     USING ERRCODE='22023';
+ END IF;
  v_source_count:=jsonb_array_length(p_rows);
  v_preflight:=public.preview_business_vat_expense_import(
    p_business_id,p_rows,p_basis);
@@ -267,8 +273,8 @@ BEGIN
     WHERE d.business_id=p_business_id AND d.source_hash=v_source_hash
       AND d.basis=p_basis AND d.source_row=v_pos_idx
       AND d.matching_source_row=v_matching
-      AND d.external_id=p_rows->(v_pos_idx-2)->>'external_id'
-      AND d.matching_external_id=p_rows->(v_matching-2)->>'external_id'
+      AND d.external_id=(p_rows->(v_pos_idx-2)->>'external_id')
+      AND d.matching_external_id=(p_rows->(v_matching-2)->>'external_id')
     ORDER BY d.revision DESC LIMIT 1;
    IF NOT FOUND OR v_decision.decision='needs_review' THEN
      RAISE EXCEPTION 'Unresolved VAT duplicate candidate requires approval'
