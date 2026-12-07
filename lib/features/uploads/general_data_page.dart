@@ -711,7 +711,8 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
                       DatasetCorrectionsPanel(
                         key:ValueKey('correction_panel_${item['id']}'),
                         businessId:widget.businessId,
-                        reviewId:item['id'] as String),
+                        reviewId:item['id'] as String,
+                        onReviewChanged:()=>_refresh(preserveMessage:true)),
                     ],
                   ),
                 ])),
