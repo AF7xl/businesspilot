@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'expense_csv.dart';
 import 'expense_findings.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/pilot_ui.dart';
 
 class ExpenseFile {
   const ExpenseFile(this.name,this.bytes);
@@ -83,7 +85,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       if (!mounted) return;
       setState(() {
         _insights=null;
-        _error='Could not load expense insights. Check your staging login and permissions.';
+        _error='We could not show your spending right now. Check your internet and try Refresh.';
       });
     } finally { if (mounted) setState(()=>_loading=false); }
   }
@@ -116,7 +118,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         _mapping=autoMapExpenseHeaders(grid.first);
         _batchId=_newUuid();
         _validation=null;
-        _notice='File loaded locally. Confirm column mapping and validate before importing.';
+        _notice='File ready. Check the columns, then check your data.';
       });
       _validate();
     } catch (e) {
@@ -149,17 +151,16 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final confirm=await showDialog<bool>(
       context:context,
       builder:(ctx)=>AlertDialog(
-        title:const Text('Import verified expense records?'),
+        title:const Text('Add these expenses?'),
         content:Text(
-          'Import ${validation.rows.length} expenses into this business. '
-          'Exact repeat IDs are skipped; conflicting records are rejected. '
-          'This affects expense reporting, not POS sales. '
-          'All rows in this file are imported atomically.'),
+          'We will add ${validation.rows.length} expenses to your business. '
+          'Expenses already saved will not be counted twice. '
+          'If any amount does not match, nothing will be added.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),
             child:const Text('Cancel')),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),
-            child:const Text('Confirm import')),
+            child:const Text('Yes, add expenses')),
         ],
       ));
     if (confirm!=true || !mounted) return;
@@ -186,173 +187,309 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       }
       if (!mounted) return;
       setState(() {
-        _notice='Imported ${result['imported']} new expense(s); '
-          '${result['skipped']} already existed. '
-          'Refresh insights to see the verified totals.';
+        _notice='Added ${result['imported']} expenses. '
+          '${result['skipped']} were already saved. Your spending is updated.';
         _grid=null;_mapping={};_validation=null;_batchId=null;_filename=null;
       });
       await _refresh();
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error='Import was rejected or its result is uncertain. '
-          'Refresh insights and import history before retrying. '
-          'Do not replace existing IDs with different amounts.';
+        _error='We could not confirm this upload. Check the saved files and '
+          'totals below before trying again. No expense will be counted twice.';
       });
       await _refresh(preserveMessage:true);
     } finally { if (mounted) setState(()=>_working=false); }
   }
 
+  static const _fieldNames=<String,String>{
+    'external_id':'Expense ID',
+    'date':'Date',
+    'amount':'Amount',
+    'currency':'Currency',
+    'category':'What was it for?',
+    'vendor':'Paid to (optional)',
+    'description':'Notes (optional)',
+  };
+
+  String _money(Object? amount,String currency) {
+    final n=num.tryParse('$amount');
+    return '$currency ${n?.toStringAsFixed(2) ?? amount}';
+  }
+
   Widget _preview() {
     final grid=_grid;
-    if (grid==null) return const SizedBox.shrink();
+    if(grid==null) return const SizedBox.shrink();
     final validation=_validation;
-    return Card(child:Padding(
-      padding:const EdgeInsets.all(16),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('File: ${_filename ?? ''} · ${grid.length-1} expense rows',
-          style:Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height:8),
-        const Text('Map your columns. Required: ID, Date (YYYY-MM-DD), '
-          'Amount (positive, decimal point), Currency (AED/USD/INR), Category.'),
-        const SizedBox(height:10),
-        Wrap(spacing:12,runSpacing:12,children:[
-          for(final field in expenseFields)
-            SizedBox(width:210,child:DropdownButtonFormField<int>(
-              key:ValueKey('map_$field'),
-              value:_mapping[field],
-              isExpanded:true,
-              decoration:InputDecoration(
-                labelText:'${field.replaceAll('_',' ')}${requiredExpenseFields.contains(field)?' *':''}',
-                border:const OutlineInputBorder()),
-              items:[
-                const DropdownMenuItem<int>(value:-1,child:Text('Not mapped')),
-                for(var i=0;i<grid.first.length;i++)
-                  DropdownMenuItem<int>(value:i,child:Text(grid.first[i],
+    return PilotCard(child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        const PilotSectionTitle('2. Check your file',
+          subtitle:'Tell us what each column means. We will check every row.',
+          icon:Icons.tune_rounded),
+        const SizedBox(height:18),
+        PilotNotice('${_filename ?? 'Your file'} · ${grid.length-1} rows. '
+          'Nothing has been saved yet.',icon:Icons.insert_drive_file_outlined),
+        const SizedBox(height:18),
+        LayoutBuilder(builder:(context,constraints){
+          final width=constraints.maxWidth<490
+            ?constraints.maxWidth
+            :(constraints.maxWidth-12)/2;
+          return Wrap(spacing:12,runSpacing:12,children:[
+            for(final field in expenseFields)
+              SizedBox(width:width,child:DropdownButtonFormField<int>(
+                key:ValueKey('map_$field'),
+                value:_mapping[field],
+                isExpanded:true,
+                decoration:InputDecoration(
+                  labelText: '${_fieldNames[field]}'
+                    '${requiredExpenseFields.contains(field)?' *':''}',
+                ),
+                items:[
+                  const DropdownMenuItem<int>(
+                    value:-1,child:Text('I do not have this column')),
+                  for(var i=0;i<grid.first.length;i++)
+                    DropdownMenuItem<int>(value:i,
+                      child:Text(grid.first[i],overflow:TextOverflow.ellipsis)),
+                ],
+                onChanged:_working?null:(value){
+                  setState((){
+                    _mapping[field]=value==-1?null:value;
+                    _validation=null;
+                  });
+                },
+              )),
+          ]);
+        }),
+        const SizedBox(height:16),
+        OutlinedButton.icon(
+          onPressed:_working?null:_validate,
+          icon:const Icon(Icons.fact_check_outlined,size:18),
+          label:const Text('Check my data'),
+        ),
+        if(validation!=null)...[
+          const SizedBox(height:16),
+          PilotNotice(validation.valid
+            ? 'All ${validation.rows.length} rows look good. Ready to add.'
+            : 'Some rows need fixing. Nothing has been added.',
+            isError:!validation.valid,
+            icon:validation.valid?Icons.check_circle_outline:Icons.info_outline),
+          if(validation.errors.isNotEmpty)...[
+            const SizedBox(height:8),
+            for(final error in validation.errors.take(8))
+              Padding(padding:const EdgeInsets.only(top:4),
+                child:Text(error,style:const TextStyle(
+                  fontSize:12.5,color:AppColors.danger))),
+          ],
+          if(validation.valid)...[
+            const SizedBox(height:18),
+            Text('A quick look',style:Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height:8),
+            for(final row in validation.rows.take(3))
+              Padding(
+                padding:const EdgeInsets.only(bottom:7),
+                child:Row(children:[
+                  Container(width:7,height:7,decoration:const BoxDecoration(
+                    color:AppColors.gold,shape:BoxShape.circle)),
+                  const SizedBox(width:9),
+                  Expanded(child:Text('${row['category']} · ${row['date']}',
                     overflow:TextOverflow.ellipsis)),
-              ],
-              onChanged:_working?null:(value){
-                setState(() {
-                  _mapping[field]=value==-1?null:value;
-                  _validation=null;
-                });
-              },
-            )),
-        ]),
-        const SizedBox(height:12),
-        OutlinedButton.icon(onPressed:_working?null:_validate,
-          icon:const Icon(Icons.fact_check_outlined),
-          label:const Text('Validate all rows')),
-        if (validation!=null) ...[
-          const SizedBox(height:12),
-          Text(validation.valid
-            ? 'All ${validation.rows.length} rows are valid.'
-            : 'Validation failed. No records will be imported.',
-            style:TextStyle(color:validation.valid?Colors.green:Colors.red)),
-          for(final error in validation.errors.take(10))
-            Text(error,style:const TextStyle(color:Colors.redAccent)),
-          if(validation.valid) ...[
-            const SizedBox(height:10),
-            const Text('Sample normalized records (first five):'),
-            for(final row in validation.rows.take(5))
-              Text('${row['date']} · ${row['external_id']} · '
-                '${row['currency']} ${row['amount']} · ${row['category']}'),
-            const SizedBox(height:12),
-            FilledButton.icon(onPressed:_working?null:_import,
-              icon:const Icon(Icons.upload_file),
-              label:const Text('Import all validated expenses')),
-          ]
+                  Text(_money(row['amount'],row['currency']??''),
+                    style:const TextStyle(fontWeight:FontWeight.w700)),
+                ]),
+              ),
+            if(validation.rows.length>3)
+              Text('And ${validation.rows.length-3} more rows.',
+                style:Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height:14),
+            FilledButton.icon(
+              onPressed:_working?null:_import,
+              icon:const Icon(Icons.arrow_forward_rounded,size:18),
+              label:const Text('Add these expenses'),
+            ),
+          ],
         ],
-      ]),
+      ],
     ));
   }
 
-  Widget _insightCard(String title,String detail) => Card(
-    child:Padding(padding:const EdgeInsets.all(14),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:const TextStyle(fontWeight:FontWeight.w600)),
-        const SizedBox(height:6),
-        Text(detail,style:Theme.of(context).textTheme.titleMedium),
-      ])));
-
   Widget _analytics() {
     final data=_insights;
-    if (data==null) return const SizedBox.shrink();
-    final currencies=(data['currency_totals'] as List);
-    final categories=(data['categories'] as List);
-    final months=(data['months'] as List);
-    final history=(data['recent_imports'] as List);
-    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const SizedBox(height:16),
-      Text('Expense insights',style:Theme.of(context).textTheme.headlineSmall),
-      const Text('Based on all imported expenses. These are recorded costs, '
-        'not net profit. Currencies are never combined.'),
-      const SizedBox(height:8),
-      Text('Expense records: ${data['expense_count']}'),
-      if(currencies.isEmpty)
-        const Text('No expenses imported. Upload a CSV to see insights.')
-      else ...[
-        Wrap(spacing:8,runSpacing:8,children:[
-          for(final item in currencies)
-            _insightCard('${item['currency']} · ${item['count']} expenses',
-              '${item['total']} ${item['currency']}'),
-        ]),
+    if(data==null) return const SizedBox.shrink();
+    final currencies=data['currency_totals'] as List;
+    final categories=data['categories'] as List;
+    final months=data['months'] as List;
+    final history=data['recent_imports'] as List;
+    final findings=deriveExpenseFindings(data);
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        const SizedBox(height:26),
+        const PilotSectionTitle('Your spending, at a glance',
+          subtitle:'These numbers come from the expenses you added.',
+          icon:Icons.insights_rounded),
         const SizedBox(height:14),
-        Text('What your expense data suggests',
-          style:Theme.of(context).textTheme.titleLarge),
-        for(final finding in deriveExpenseFindings(data))
-          Card(child:ListTile(
-            leading:const Icon(Icons.lightbulb_outline),
-            title:Text(finding.heading),
-            subtitle:Text(finding.explanation),
+        if(currencies.isEmpty)
+          PilotCard(child:Column(children:[
+            const Icon(Icons.stacked_bar_chart_rounded,
+              size:34,color:AppColors.gold),
+            const SizedBox(height:12),
+            Text('No expenses here yet',
+              style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:5),
+            Text('Add a file above to see where your money went.',
+              textAlign:TextAlign.center,
+              style:Theme.of(context).textTheme.bodySmall),
+          ]))
+        else...[
+          LayoutBuilder(builder:(context,constraints){
+            final width=constraints.maxWidth<520
+              ?constraints.maxWidth
+              :(constraints.maxWidth-12)/2;
+            return Wrap(spacing:12,runSpacing:12,children:[
+              for(final item in currencies)
+                SizedBox(width:width,child:PilotMetric(
+                  label:'Total spent · ${item['count']} expenses',
+                  value:_money(item['total'],'${item['currency']}'),
+                  note:'Based on the files you added',
+                  icon:Icons.account_balance_wallet_outlined)),
+            ]);
+          }),
+          const SizedBox(height:8),
+          Text('Different currencies are shown separately. '
+            'This is spending, not profit.',
+            style:Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height:23),
+          PilotCard(background:AppColors.softBlue,child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const PilotSectionTitle('What stands out',
+                subtitle:'Simple things worth a closer look.',
+                icon:Icons.lightbulb_outline_rounded),
+              const SizedBox(height:10),
+              if(findings.isEmpty)
+                const Text('Add more expense records to see useful patterns.')
+              else for(final finding in findings)...[
+                const SizedBox(height:9),
+                Text(finding.heading,style:Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height:4),
+                Text(finding.explanation,style:Theme.of(context).textTheme.bodyMedium),
+              ],
+            ],
           )),
-        const SizedBox(height:14),
-        Text('Cost by category',style:Theme.of(context).textTheme.titleLarge),
-        for(final item in categories.take(25))
-          ListTile(dense:true,title:Text('${item['category']}'),
-            subtitle:Text('${item['currency']} · ${item['count']} records'),
-            trailing:Text('${item['total']}')),
-        const SizedBox(height:14),
-        Text('Monthly expense trend',style:Theme.of(context).textTheme.titleLarge),
-        for(final item in months.take(36))
-          ListTile(dense:true,title:Text('${item['month']}'),
-            subtitle:Text('${item['currency']}'),
-            trailing:Text('${item['total']}')),
-        const Text('Compare the same currency and similar periods. '
-          'A rising cost is a signal for investigation, not proof of waste.'),
+          const SizedBox(height:16),
+          PilotCard(child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const PilotSectionTitle('What you spent money on',
+                subtitle:'Your biggest spending categories first.'),
+              const SizedBox(height:12),
+              for(final item in categories.take(25))...[
+                Padding(padding:const EdgeInsets.symmetric(vertical:9),
+                  child:Row(children:[
+                    Expanded(child:Column(
+                      crossAxisAlignment:CrossAxisAlignment.start,
+                      children:[
+                        Text('${item['category']}',
+                          style:const TextStyle(fontWeight:FontWeight.w700)),
+                        Text('${item['count']} expenses · ${item['currency']}',
+                          style:Theme.of(context).textTheme.bodySmall),
+                      ])),
+                    Text(_money(item['total'],'${item['currency']}'),
+                      style:const TextStyle(fontWeight:FontWeight.w700)),
+                  ])),
+                const Divider(),
+              ],
+            ],
+          )),
+          const SizedBox(height:16),
+          PilotCard(child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const PilotSectionTitle('Spending by month',
+                subtitle:'Compare months with complete records.'),
+              const SizedBox(height:12),
+              for(final item in months.take(36))
+                Padding(padding:const EdgeInsets.symmetric(vertical:8),
+                  child:Row(children:[
+                    Expanded(child:Text('${item['month']}',
+                      style:const TextStyle(fontWeight:FontWeight.w600))),
+                    Text(_money(item['total'],'${item['currency']}'),
+                      style:const TextStyle(fontWeight:FontWeight.w700)),
+                  ])),
+            ],
+          )),
+        ],
+        const SizedBox(height:16),
+        PilotCard(child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const PilotSectionTitle('Files you have added',
+              subtitle:'Your recent uploads and their results.'),
+            const SizedBox(height:10),
+            if(history.isEmpty)
+              Text('No files added yet.',
+                style:Theme.of(context).textTheme.bodySmall)
+            else for(final item in history)
+              Padding(padding:const EdgeInsets.symmetric(vertical:8),
+                child:Row(children:[
+                  const Icon(Icons.description_outlined,
+                    color:AppColors.gold,size:19),
+                  const SizedBox(width:10),
+                  Expanded(child:Text('${item['file_name']}',
+                    maxLines:1,overflow:TextOverflow.ellipsis)),
+                  const SizedBox(width:8),
+                  Text('+${item['imported']}',
+                    style:const TextStyle(fontWeight:FontWeight.w700)),
+                ])),
+          ],
+        )),
       ],
-      const SizedBox(height:16),
-      Text('Recent imports',style:Theme.of(context).textTheme.titleLarge),
-      if(history.isEmpty) const Text('No import history yet.')
-      else for(final item in history)
-        ListTile(dense:true,title:Text('${item['file_name']}'),
-          subtitle:Text('${item['created_at']}'),
-          trailing:Text('+${item['imported']} · ${item['skipped']} skipped')),
-    ]);
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Expense data & insights',style:Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height:8),
-      const Text('For shops, service providers, contractors and other businesses. '
-        'Upload UTF-8 CSV with up to 100 rows. No automatic financial decisions.'),
-      const SizedBox(height:12),
-      Wrap(spacing:10,runSpacing:8,children:[
-        FilledButton.icon(onPressed:_working?null:_pick,
-          icon:const Icon(Icons.file_upload_outlined),
-          label:const Text('Choose expense CSV')),
-        OutlinedButton.icon(onPressed:_working||_loading?null:_refresh,
-          icon:const Icon(Icons.refresh),label:const Text('Refresh insights')),
-      ]),
-      if(_loading || _working) const LinearProgressIndicator(),
-      if(_error!=null) Padding(padding:const EdgeInsets.all(8),
-        child:Text(_error!,style:const TextStyle(color:Colors.redAccent))),
-      if(_notice!=null) Padding(padding:const EdgeInsets.all(8),
-        child:Text(_notice!)),
-      const SizedBox(height:12),
-      _preview(),
+      Text('Understand your spending',
+        style:Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height:7),
+      Text('Add your expenses. See where the money goes. '
+        'Find things worth checking.',
+        style:Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height:20),
+      PilotCard(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,
+        children:[
+          const PilotSectionTitle('1. Add your expense file',
+            subtitle:'Choose a CSV file from Excel or your accounting app. '
+              'Up to 100 rows at a time.',
+            icon:Icons.cloud_upload_outlined),
+          const SizedBox(height:16),
+          Wrap(spacing:10,runSpacing:10,children:[
+            FilledButton.icon(
+              onPressed:_working?null:_pick,
+              icon:const Icon(Icons.add_rounded,size:19),
+              label:const Text('Choose a file')),
+            OutlinedButton.icon(
+              onPressed:_working||_loading?null:_refresh,
+              icon:const Icon(Icons.refresh_rounded,size:18),
+              label:const Text('Refresh')),
+          ]),
+        ],
+      )),
+      if(_loading||_working)...[
+        const SizedBox(height:12),
+        const LinearProgressIndicator(minHeight:2),
+      ],
+      if(_error!=null)...[
+        const SizedBox(height:12),
+        PilotNotice(_error!,isError:true),
+      ],
+      if(_notice!=null)...[
+        const SizedBox(height:12),
+        PilotNotice(_notice!),
+      ],
+      if(_grid!=null)...[
+        const SizedBox(height:16),
+        _preview(),
+      ],
       _analytics(),
     ]);
   }
