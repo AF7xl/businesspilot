@@ -439,7 +439,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         ],
         if(columns.any((c)=>c=='DATE') &&
             rows.any((r)=>r.isNotEmpty &&
-              RegExp(r'^\\d{4}-\\d{2}-\\d{2}T').hasMatch(r.first)))...[
+              RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(r.first)))...[
           const SizedBox(height:8),
           const PilotNotice('Dates contain timestamps. Select a date '
             'interpretation and timezone before using time-based analysis.'),
