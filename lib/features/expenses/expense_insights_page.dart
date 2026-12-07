@@ -49,6 +49,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   String? _vatCurrency;
   bool _vatGross=true;
   VatImportPreview? _vatPreview;
+  Map<int,String> _vatDateCorrections={};
 
   @override
   void initState() { super.initState(); _refresh(); }
@@ -58,7 +59,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.businessId != widget.businessId) {
       _grid=null; _parsedUpload=null; _selectedSheet=null;
-      _vatCurrency=null;_vatPreview=null;
+      _vatCurrency=null;_vatPreview=null;_vatDateCorrections={};
       _mapping={}; _validation=null; _batchId=null;
       _refresh();
     }
@@ -156,6 +157,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         _batchId=_newUuid();
         _validation=null;
         _vatCurrency=null;_vatPreview=null;_vatGross=true;
+        _vatDateCorrections={};
         _notice='File ready. Check the columns, then check your data.';
       });
       _validate();
@@ -178,7 +180,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         _validation=null;
         _vatPreview=_vatCurrency==null?null:prepareVatExpenses(grid,
           worksheet:_selectedSheet??'CSV file',currency:_vatCurrency!,
-          includeVatInExpense:_vatGross);
+          includeVatInExpense:_vatGross,dateOverrides:_vatDateCorrections);
       }else{
         _vatPreview=null;
         _validation=validateExpenseCsv(grid,_mapping);
@@ -416,6 +418,16 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               isError:!_vatPreview!.valid),
             for(final e in _vatPreview!.errors.take(8))
               Text(e,style:const TextStyle(color:AppColors.danger)),
+            for(final suggestion in _vatPreview!.dateSuggestions.entries)
+              Padding(padding:const EdgeInsets.only(top:8),
+                child:OutlinedButton.icon(
+                  onPressed:_working?null:(){
+                    setState(()=>_vatDateCorrections[suggestion.key]=suggestion.value);
+                    _validate();
+                  },
+                  icon:const Icon(Icons.event_available_outlined,size:17),
+                  label:Text('Use ${suggestion.value} for row ${suggestion.key}'),
+                )),
             if(_vatPreview!.valid)...[
               const SizedBox(height:12),
               Text('Before VAT: ${_vatPreview!.netTotal.toStringAsFixed(2)} '
