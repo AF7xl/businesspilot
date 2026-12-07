@@ -6,11 +6,13 @@ import 'universal_data_mapping.dart';
 /// It never decides whether VAT is recoverable or deductible for the owner.
 class VatImportPreview {
   const VatImportPreview(this.rows,this.errors,this.netTotal,this.taxTotal,this.grossTotal,
-    this.dateSuggestions);
+    this.dateSuggestions,{this.dateErrors=const {}});
   final List<Map<String,String>> rows;
   final List<String> errors;
   final double netTotal,taxTotal,grossTotal;
   final Map<int,String> dateSuggestions;
+  /// Original date values requiring manual review (no safe suggestion).
+  final Map<int,String> dateErrors;
   bool get valid=>errors.isEmpty&&rows.isNotEmpty;
 }
 
@@ -81,6 +83,7 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
 }){
   final errors=<String>[], result=<Map<String,String>>[];
   final dateSuggestions=<int,String>{};
+  final dateErrors=<int,String>{};
   final occurrences=<String,int>{};
   if(!isVatWorkbook(grid)){
     return VatImportPreview([],['We could not find the six VAT expense columns.'],0,0,0,{});
@@ -107,6 +110,7 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
           dateSuggestions[i+1]=suggestion;
           throw FormatException('Check the date. It may be $suggestion.');
         }
+        dateErrors[i+1]=rawDate;
         rethrow;
       }
       final category=at('category'),vendor=at('vendor');
@@ -146,7 +150,8 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
     }
   }
   if(errors.isNotEmpty)result.clear();
-  return VatImportPreview(result,errors,netSum,taxSum,grossSum,dateSuggestions);
+  return VatImportPreview(result,errors,netSum,taxSum,grossSum,
+    dateSuggestions,dateErrors:dateErrors);
 }
 
 /// Suggests only a narrowly recognizable missing-separator typo.
