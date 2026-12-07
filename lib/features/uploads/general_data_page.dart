@@ -179,10 +179,12 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
           reviewUnavailable=true;
         }
       }
-      if(mounted)setState((){
-        _saved=datasets;_reviews=reviewed;
-        _reviewUnavailable=reviewUnavailable;
-      });
+      if(mounted){
+        setState((){
+          _saved=datasets;_reviews=reviewed;
+          _reviewUnavailable=reviewUnavailable;
+        });
+      }
     }catch(_){
       if(mounted){
         setState((){
@@ -630,7 +632,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         Text('Data Coverage',style:Theme.of(context).textTheme.titleLarge),
         const SizedBox(height:4),
         Text('${unique.length} distinct reviewed datasets · '
-          '${needingCorrection} with rows needing correction',
+          '$needingCorrection with rows needing correction',
           style:Theme.of(context).textTheme.bodySmall),
         const SizedBox(height:12),
         Wrap(spacing:8,runSpacing:8,children:[
