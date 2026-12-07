@@ -21,7 +21,7 @@ class ExpenseInsightsPage extends StatefulWidget {
   const ExpenseInsightsPage({
     super.key,required this.businessId,
     this.insightsLoader,this.fileSelector,this.importer,this.vatImporter,
-    this.vatSummaryLoader,
+    this.vatSummaryLoader,this.vatPreflight,
   });
   final String businessId;
   final Future<Map<String,dynamic>> Function()? insightsLoader;
@@ -31,6 +31,9 @@ class ExpenseInsightsPage extends StatefulWidget {
     List<Map<String,String>> rows)? importer;
   final Future<Map<String,dynamic>> Function(String batchId,String filename,
     List<Map<String,String>> rows,String basis)? vatImporter;
+  /// Read-only, owner-scoped server check, required before a VAT import.
+  final Future<Map<String,dynamic>> Function(
+    List<Map<String,String>> rows,String basis)? vatPreflight;
 
   @override
   State<ExpenseInsightsPage> createState() => _ExpenseInsightsPageState();
@@ -192,22 +195,81 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     });
   }
 
+  Future<Map<String,dynamic>> _checkVatImport(
+      List<Map<String,String>> rows,String basis) async{
+    if(widget.vatPreflight!=null){
+      return widget.vatPreflight!(rows,basis);
+    }
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Sign in again');
+    final data=await client.rpc('preview_business_vat_expense_import',
+      params:{
+        'p_business_id':widget.businessId,'p_rows':rows,'p_basis':basis,
+      });
+    if(data is! Map){
+      throw const FormatException('Invalid VAT preflight response');
+    }
+    return Map<String,dynamic>.from(data);
+  }
+
   Future<void> _importVat() async {
     final preview=_vatPreview;
     final id=_batchId;
     final filename=_filename;
     final sheet=_selectedSheet;
-    if(preview==null||!preview.valid||id==null||filename==null||_working) return;
+    if(preview==null||!preview.valid||id==null||filename==null||_working)return;
+    // Preview does not replace the server-side lock-and-check at posting.
+    // Fail closed if the data is stale, unauthorized or uncertain.
+    final Map<String,dynamic> preflight;
+    setState((){_working=true;_error=null;_notice=null;});
+    try{
+      preflight=await _checkVatImport(
+        preview.rows,_vatGross?'gross':'net');
+      if(preflight['success']!=true || preflight['read_only']!=true ||
+        preflight['database_writes']!=0 ||
+        preflight['submitted']!=preview.rows.length ||
+        preflight['new_rows'] is! num ||
+        preflight['already_posted'] is! num ||
+        preflight['possible_overlaps'] is! List ||
+        preflight['id_conflicts'] is! List ||
+        preflight['requires_manual_review'] is! bool){
+        throw const FormatException('Unverified VAT preflight');
+      }
+      if(preflight['requires_manual_review']==true){
+        if(mounted){
+          setState(()=>_error='Import blocked: '
+            '${(preflight['possible_overlaps'] as List).length} possible '
+            'cross-file overlaps and '
+            '${(preflight['id_conflicts'] as List).length} conflicting IDs. '
+            'These need reconciliation before posting.');
+        }
+        return;
+      }
+    }catch(_){
+      if(mounted){
+        setState(()=>_error='We could not verify the VAT import against '
+          'existing posted expenses. Nothing was imported.');
+      }
+      return;
+    }finally{
+      if(mounted)setState(()=>_working=false);
+    }
+    if(!mounted)return;
     final approved=await showDialog<bool>(context:context,builder:(ctx)=>
       AlertDialog(
         title:const Text('Import VAT expenses?'),
-        content:Text('Import ${preview.rows.length} rows. '
+        content:Text('Validated: ${preview.rows.length} rows. '
+          'New: ${preflight['new_rows']}, '
+          'already posted by ID: ${preflight['already_posted']}. '
           'Before VAT: ${preview.netTotal.toStringAsFixed(2)}, '
           'VAT: ${preview.taxTotal.toStringAsFixed(2)}, '
           'Total: ${preview.grossTotal.toStringAsFixed(2)} '
           '(${_vatCurrency??''}). Your spending will use '
           '${_vatGross?'the total including VAT':'the amount before VAT'}. '
-          'VAT reclaimability is not assumed.'),
+          'The preflight checked existing BusinessPilot expense records only. '
+          'POS, bank and external accounting data are NOT reconciled; '
+          'this is partial data and VAT reclaimability is not assumed. '
+          'Only confirm after independently checking overlapping sources.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Confirm import')),
