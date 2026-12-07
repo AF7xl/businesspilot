@@ -73,6 +73,53 @@ void main(){
     expect(result.valid,isFalse);
   });
 
+  test('Excel float tails normalize only within insignificant tolerance',(){
+    final sheet=<List<String>>[
+      header,
+      ['2026-02-10','PETROL','Station','174.049',
+        '5.952499999999997','180.00150000000002','',''],
+    ];
+    final result=prepareVatExpenses(sheet,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(result.valid,isTrue);
+    expect(result.rows.single['vat_amount'],'5.9525');
+    expect(result.rows.single['gross_amount'],'180.0015');
+    expect(result.rows.single['net_amount'],'174.0490');
+    // This is still an ordinary VAT import; sources remain separate.
+    expect(result.rows.length,1);
+  });
+
+  test('genuine extra precision is rejected even if VAT totals match',(){
+    final sheet=<List<String>>[
+      header,
+      ['2026-02-10','PETROL','Station','174.049',
+        '5.95251','180.00151','',''],
+    ];
+    final result=prepareVatExpenses(sheet,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(result.valid,isFalse);
+    expect(result.rows,isEmpty);
+    expect(result.errors.first,contains('precision'));
+  });
+
+  test('ISO timestamp suggestion requires explicit confirmation',(){
+    final sheet=<List<String>>[
+      header,
+      ['2026-02-10T00:18:48.000','PETROL','Station','174.049',
+        '5.952499999999997','180.00150000000002','',''],
+    ];
+    final pending=prepareVatExpenses(sheet,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true);
+    expect(pending.valid,isFalse);
+    expect(pending.dateSuggestions[2],'2026-02-10');
+    final accepted=prepareVatExpenses(sheet,worksheet:'Sheet1',
+      currency:'AED',includeVatInExpense:true,
+      dateOverrides:{2:'2026-02-10'});
+    expect(accepted.valid,isTrue);
+    expect(accepted.rows.single['date'],'2026-02-10');
+    expect(suggestVatDateCorrection('2026-02-10T25:18:48.000'),isNull);
+  });
+
   test('currency must be confirmed before the import',(){
     final p=prepareVatExpenses(rows,worksheet:'Sheet1',
       currency:'',includeVatInExpense:true);
