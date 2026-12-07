@@ -156,4 +156,77 @@ void main(){
     expect(imported,0);
   });
 
+  testWidgets('owner can record separate petrol purchases without posting',
+    (tester)async{
+    const csv='DATE,EXPENSE,WHERE,INV AMT,VAT,TOT AMOUNT\n'
+      '2026-02-10,PETROL,Station,100,5,105\n'
+      '2026-02-10,PETROL,Station,100,5,105\n';
+    var decisions=0;
+    var financialImports=0;
+    await tester.pumpWidget(MaterialApp(theme:AppTheme.light,
+      home:Scaffold(body:SingleChildScrollView(
+        child:ExpenseInsightsPage(
+          businessId:'11111111-1111-4111-8111-111111111111',
+          insightsLoader:()async=>empty(),
+          fileSelector:()async=>ExpenseFile('VAT.csv',utf8.encode(csv)),
+          vatPreflight:(rows,basis)async=>{
+            'success':true,'read_only':true,'database_writes':0,
+            'submitted':2,'new_rows':2,'already_posted':0,
+            'possible_overlaps':[{
+              'row':3,'matching_source_row':2,
+              'code':'possible_within_file_overlap',
+            }],
+            'id_conflicts':[],'requires_manual_review':true,
+          },
+          vatDecisionSaver:(rows,basis,row,match,decision,reason,reference)async{
+            decisions++;
+            expect(row,3);
+            expect(match,2);
+            expect(decision,'separate_purchase');
+            expect(reason.length,greaterThanOrEqualTo(15));
+            expect(reference,isNotEmpty);
+            return {'success':true,
+              'decision_id':'11111111-1111-4111-8111-111111111111',
+              'source_row':row,'matching_source_row':match,
+              'decision':decision,'financial_records_posted':0};
+          },
+          vatImporter:(batch,file,rows,basis)async{
+            financialImports++;
+            return {};
+          },
+        ),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a file'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('vat_currency')));
+    await tester.tap(find.byKey(const ValueKey('vat_currency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AED — UAE dirham').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Import VAT expenses'));
+    await tester.tap(find.text('Import VAT expenses'));
+    await tester.pumpAndSettle();
+    expect(financialImports,0);
+    final review=find.byKey(const ValueKey('vat_review_row_3'));
+    await tester.ensureVisible(review);
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    expect(find.text('Review rows 2 and 3'),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('vat_overlap_decision')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Two legitimate separate purchases').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('vat_overlap_reason')),
+      'Driver refueled twice on the same day with distinct receipts.');
+    await tester.enterText(find.byKey(const ValueKey('vat_overlap_evidence')),
+      'Receipt morning-01 and evening-02');
+    await tester.tap(find.byKey(const ValueKey('save_vat_overlap_decision')));
+    await tester.pumpAndSettle();
+    expect(decisions,1);
+    expect(financialImports,0);
+    expect(find.textContaining('No expenses were posted'),findsWidgets);
+  });
+
 }
