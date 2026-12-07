@@ -29,6 +29,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey=GlobalKey<ScaffoldState>();
   WorkspacePage _page=WorkspacePage.overview;
   bool _loading=false;
   bool _signingOut=false;
@@ -108,8 +109,9 @@ class _HomePageState extends State<HomePage> {
     if(_page==page)return;
     setState(()=>_page=page);
     if(page==WorkspacePage.overview)_refreshOverview();
-    final scaffold=Scaffold.maybeOf(context);
-    if(scaffold?.isDrawerOpen==true)Navigator.of(context).pop();
+    if(_scaffoldKey.currentState?.isDrawerOpen==true){
+      _scaffoldKey.currentState?.closeDrawer();
+    }
   }
 
   Future<void> _signOut()async{
@@ -136,6 +138,7 @@ class _HomePageState extends State<HomePage> {
     return LayoutBuilder(builder:(context,constraints){
       final desktop=constraints.maxWidth>=910;
       return Scaffold(
+        key:_scaffoldKey,
         drawer:desktop?null:Drawer(
           width:280,
           child:SafeArea(child:_sidebar(drawer:true)),
