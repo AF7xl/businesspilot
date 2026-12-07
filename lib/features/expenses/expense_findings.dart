@@ -33,7 +33,7 @@ List<ExpenseFinding> deriveExpenseFindings(Map<String,dynamic> data) {
       output.add(ExpenseFinding(
         '$currency · Largest recorded cost category',
         '${largest['category']} accounts for '
-          '${percentage.toStringAsFixed(1)}% of the ${currency} '
+          '${percentage.toStringAsFixed(1)}% of the $currency '
           'expenses in the uploaded records. Review its underlying '
           'receipts and suppliers before making cost decisions.',
       ));
@@ -62,7 +62,7 @@ List<ExpenseFinding> deriveExpenseFindings(Map<String,dynamic> data) {
         if(pct.abs()>=10) {
           output.add(ExpenseFinding(
             '$currency · Monthly expenses ${pct>0?'increased':'decreased'}',
-            'Recorded ${currency} expenses changed '
+            'Recorded $currency expenses changed '
             '${pct.abs().toStringAsFixed(1)}% from $previous to $current '
             '(${old.toStringAsFixed(2)} → ${latest.toStringAsFixed(2)}). '
             'Check data completeness and category changes before '
