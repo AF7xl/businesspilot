@@ -31,7 +31,9 @@ void main(){
   for(final size in [
     const Size(360,800),
     const Size(430,900),
+    const Size(768,900),
     const Size(1280,850),
+    const Size(1920,1080),
   ]){
     testWidgets('premium workspace and focused navigation at ${size.width.toInt()}px',
       (tester)async{
@@ -59,14 +61,28 @@ void main(){
       expect(find.text('Data Workspace'),findsWidgets);
       expect(find.byKey(const ValueKey('upload_expenses_tab')),findsOneWidget);
       expect(find.byKey(const ValueKey('upload_other_tab')),findsOneWidget);
-      final layoutError=tester.takeException();
-      if(layoutError!=null){
-        debugPrint('MOBILE LAYOUT DIAGNOSTIC: $layoutError');
-        debugDumpRenderTree();
-      }
-      expect(layoutError,isNull);
+      expect(tester.takeException(),isNull);
     });
   }
+
+  testWidgets('mobile drawer navigates and closes without hiding content',
+    (tester) async {
+    tester.view.physicalSize=const Size(360,800);
+    tester.view.devicePixelRatio=1;
+    addTearDown((){
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nav_settings')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav_settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Business Profile'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
 
   testWidgets('settings shows only business details and working sign out',
     (tester)async{
