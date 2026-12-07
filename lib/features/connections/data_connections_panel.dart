@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/pilot_ui.dart';
+import 'software_directory.dart';
 
 typedef ConnectionStatusReader = Future<Map<String,dynamic>> Function();
 typedef LoyverseAuthorizationStarter = Future<Map<String,dynamic>> Function();
@@ -299,6 +300,11 @@ class _DataConnectionsPanelState extends State<DataConnectionsPanel> {
         style:Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height:18),
       _loyverseCard(),
+      const SizedBox(height:14),
+      SoftwareDirectory(
+        businessId:widget.businessId,
+        onExpenseImport:widget.onExpenseImport,
+      ),
       const SizedBox(height:14),
       _unknownSoftware(),
       const SizedBox(height:14),
