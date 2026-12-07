@@ -46,6 +46,7 @@ ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
   if(bytes.length<4 || bytes[0]!=0x50||bytes[1]!=0x4b){
     throw const FormatException('This does not look like a valid Excel file.');
   }
+  _guardXlsxZip(bytes);
   final SpreadsheetDecoder workbook;
   try {
     workbook=SpreadsheetDecoder.decodeBytes(Uint8List.fromList(bytes));
@@ -113,4 +114,57 @@ String _displayCell(Object? cell){
   }
   if(cell is bool)return cell?'TRUE':'FALSE';
   return cell.toString().trim();
+}
+
+/// Reject highly compressed/oversized Excel packages before the parser
+/// expands ZIP contents. Uses only central-directory metadata, not extraction.
+void _guardXlsxZip(List<int> bytes) {
+  int u16(int i)=>bytes[i] | (bytes[i+1]<<8);
+  int u32(int i)=>u16(i) | (u16(i+2)<<16);
+  final minOffset=bytes.length>65557?bytes.length-65557:0;
+  int? end;
+  for(var i=bytes.length-22;i>=minOffset;i--){
+    if(bytes[i]==0x50 && bytes[i+1]==0x4b &&
+      bytes[i+2]==0x05 && bytes[i+3]==0x06){
+      end=i;
+      break;
+    }
+  }
+  if(end==null||end+22>bytes.length){
+    throw const FormatException('This Excel file is incomplete or damaged.');
+  }
+  final count=u16(end+10);
+  final directorySize=u32(end+12);
+  final directoryStart=u32(end+16);
+  if(count==0||count>100||directoryStart<0||directorySize>bytes.length||
+    directoryStart+directorySize>end){
+    throw const FormatException('This Excel file is too complex or damaged.');
+  }
+  var current=directoryStart;
+  var total=0;
+  for(var i=0;i<count;i++){
+    if(current+46>bytes.length ||
+      bytes[current]!=0x50||bytes[current+1]!=0x4b||
+      bytes[current+2]!=0x01||bytes[current+3]!=0x02){
+      throw const FormatException('This Excel file has an invalid ZIP directory.');
+    }
+    final flags=u16(current+8);
+    final compressed=u32(current+20);
+    final expanded=u32(current+24);
+    final nameLength=u16(current+28);
+    final extraLength=u16(current+30);
+    final commentLength=u16(current+32);
+    if((flags&1)!=0||expanded==0xffffffff||compressed==0xffffffff||
+      expanded>8*1024*1024||compressed>1024*1024){
+      throw const FormatException('This Excel file is protected or too large to open safely.');
+    }
+    total+=expanded;
+    if(total>8*1024*1024){
+      throw const FormatException('This Excel file contains too much data.');
+    }
+    current+=46+nameLength+extraLength+commentLength;
+  }
+  if(current!=directoryStart+directorySize){
+    throw const FormatException('This Excel file has unexpected ZIP content.');
+  }
 }
