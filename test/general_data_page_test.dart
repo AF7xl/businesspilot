@@ -97,6 +97,34 @@ void main(){
     expect(find.text('No other files saved yet.'),findsOneWidget);
   });
 
+  testWidgets('other-data import fits narrow phones', (tester)async{
+    tester.view.physicalSize=const Size(360,800);
+    tester.view.devicePixelRatio=1;
+    addTearDown((){
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(MaterialApp(theme:AppTheme.light,
+      home:Scaffold(body:SingleChildScrollView(
+        child:Padding(
+          padding:const EdgeInsets.all(12),
+          child:GeneralDataPage(
+            businessId:'22222222-2222-4222-8222-222222222222',
+            picker:()async=>(name:'small.xlsx',bytes:sample),
+            list:()async=>snapshot([]),
+          ),
+        ),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Explore Other Business Data'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.tap(find.text('Choose CSV or Excel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Review Your Data'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
   testWidgets('invalid Excel is rejected before any backend save',
     (tester)async{
     var calls=0;
