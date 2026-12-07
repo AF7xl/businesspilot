@@ -116,3 +116,11 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - User screenshot shows rows with explicit proposed dates (e.g., `2026-02-10`, `2026-03-10`, `2026-05-10`, `2026-06-10`). These are **suggestions** generated from ISO timestamp values; data posting remains blocked until user confirms and VAT arithmetic passes.
 - Moved existing bulk `Review all ... suggested dates` action **above** the expanded validation errors so customers can find it without scrolling past 20 errors. Limit repeated per-row date buttons to the first five while retaining all suggestions in the confirmation dialog. No automatic date approval, backend, or financial changes. Commit `c4ebe900`.
 - Next manual validation: confirm source dates against original workbook, use bulk confirmation, examine remaining VAT errors / before-VAT + VAT vs total, do not post expenses until reconciliation and duplicate check.
+
+## Remaining VAT date failures — 2026-12-07
+- User confirmed bulk timestamp suggestions. VAT Expense Report now shows **three remaining errors at rows 39, 40 and 41**: "Check the date. We accept dates such as 31/10/2026." This screenshot does **not** show original date strings; never guess or silently correct dates.
+- Traced root UX limitation: `suggestVatDateCorrection` proposes only a few safely recognizable patterns. Other malformed values were surfaced as generic errors but no per-row editing workflow existed.
+- `VatImportPreview.dateErrors` now includes exact original date values for rows with no safe suggestion. Dedicated VAT page renders per-row date correction fields and a confirmation dialog. Correction must pass the existing date validator; file source remains unchanged; only preview overrides are used; no expense is imported by this action.
+- Manual drafts and overrides are reset on new upload, worksheet change, and business change to avoid cross-source leakage.
+- Unit tests cover original date visibility, invalid correction rejection and explicit overrides; widget test verifies cancel preserves block and confirmation unlocks only when the complete row passes.
+- **Latest Flutter CI pending**; no production or Supabase migration in this patch. The three source dates and financial reconciliation still require user's independent verification against NEWVAT.xlsx.
