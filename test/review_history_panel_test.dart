@@ -48,7 +48,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Your recent decisions'), findsOneWidget);
+    expect(find.text('Review History'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
     expect(find.textContaining('SALE-TEST-100'), findsOneWidget);
     expect(find.textContaining('Verified with the original POS receipt'),
