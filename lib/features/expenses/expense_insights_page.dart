@@ -534,8 +534,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                                         AlertDialog(
                                           title:Text('Confirm row ${entry.key} date?'),
                                           content:Text('Original source: '
-                                            '"${entry.value}"\\n'
-                                            'Your corrected date: $proposed\\n'
+                                            '"${entry.value}"\n'
+                                            'Your corrected date: $proposed\n'
                                             'Confirm only if it matches the '
                                             'original business record. This '
                                             'does not import expenses.'),
