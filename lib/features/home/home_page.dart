@@ -2178,7 +2178,7 @@ class _HomePageState extends State<HomePage> {
           body: Row(
             children: [
               if (desktop)
-                SizedBox(width: 264, child: _sidebar(isDrawer: false)),
+                SizedBox(width: 252, child: _sidebar(isDrawer: false)),
               Expanded(
                 child: Column(
                   children: [
@@ -2186,12 +2186,12 @@ class _HomePageState extends State<HomePage> {
                     Expanded(
                       child: SingleChildScrollView(
                         padding: EdgeInsets.symmetric(
-                          horizontal: desktop ? 32 : 18,
-                          vertical: desktop ? 30 : 22,
+                          horizontal: desktop ? 26 : 16,
+                          vertical: desktop ? 25 : 18,
                         ),
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1260),
+                            constraints: const BoxConstraints(maxWidth: 1120),
                             child: _sectionBody(),
                           ),
                         ),
@@ -2209,7 +2209,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _sidebar({required bool isDrawer}) {
     return Container(
-      color: Colors.white,
+      color: const Color(0xFFFDFEFB),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2271,7 +2271,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         Text(
-                          'Workspace · $_currency',
+                          'Your business · $_currency',
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,
@@ -2310,19 +2310,19 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.connections,
                   Icons.cable_outlined,
-                  'Data connections',
+                  'Add data',
                   isDrawer,
                 ),
                 _navTile(
                   _Section.sales,
                   Icons.show_chart_rounded,
-                  'Sales analytics',
+                  'Sales',
                   isDrawer,
                 ),
                 _navTile(
                   _Section.expenses,
                   Icons.receipt_long_outlined,
-                  'Expense insights',
+                  'Spending',
                   isDrawer,
                 ),
                 _navTile(
@@ -2334,7 +2334,7 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.analyst,
                   Icons.auto_awesome_outlined,
-                  'AI analyst',
+                  'Ask BusinessPilot',
                   isDrawer,
                 ),
                 _navTile(
@@ -2358,7 +2358,7 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.settings,
                   Icons.settings_outlined,
-                  'Business settings',
+                  'Settings',
                   isDrawer,
                 ),
               ],
@@ -2384,15 +2384,15 @@ class _HomePageState extends State<HomePage> {
   Widget _navTile(_Section section, IconData icon, String text, bool isDrawer) {
     final active = _selected == section;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Material(
         color: active ? AppColors.softBlue : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         child: ListTile(
           dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 15),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
           ),
           leading: Icon(
             icon,
@@ -2402,7 +2402,7 @@ class _HomePageState extends State<HomePage> {
           title: Text(
             text,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               color: active ? AppColors.blue : AppColors.navy,
             ),
@@ -2465,19 +2465,19 @@ class _HomePageState extends State<HomePage> {
       case _Section.overview:
         return 'Overview';
       case _Section.connections:
-        return 'Data connections';
+        return 'Add data';
       case _Section.sales:
-        return 'Sales analytics';
+        return 'Sales';
       case _Section.expenses:
-        return 'Expense insights';
+        return 'Spending';
       case _Section.products:
         return 'Products';
       case _Section.analyst:
-        return 'AI analyst';
+        return 'Ask BusinessPilot';
       case _Section.reports:
         return 'Reports';
       case _Section.settings:
-        return 'Business settings';
+        return 'Settings';
     }
   }
 
@@ -3228,8 +3228,7 @@ class _HomePageState extends State<HomePage> {
         ],
         const SizedBox(height: 16),
         const Text(
-          'Financial approval remains disabled until authorization, '
-              'tenant-isolation, audit, and concurrency tests are complete.',
+          'Check each record before deciding. Only approved sales count toward your reports.',
           style: TextStyle(fontSize: 12, color: AppColors.muted),
         ),
       ],
@@ -3251,16 +3250,16 @@ class _HomePageState extends State<HomePage> {
       case _Section.analyst:
         return _emptySection(
           'AI business analyst',
-          'Ask questions supported by your actual business data',
+          'Ask simple questions about your business',
           Icons.auto_awesome_outlined,
-          'The AI analyst will be enabled after secure server-side analytics and AI tools are implemented.',
+          'This feature is coming soon. For now, explore your spending and sales insights.',
         );
       case _Section.reports:
         return _emptySection(
           'Reports',
-          'Turn your business activity into useful reports',
+          'See the story behind your business numbers',
           Icons.description_outlined,
-          'Report generation will be available after business data is connected.',
+          'Beautiful, shareable reports are coming soon.',
         );
       case _Section.settings:
         return _settings();
@@ -3274,7 +3273,7 @@ class _HomePageState extends State<HomePage> {
         _eyebrow('BUSINESS OVERVIEW'),
         const SizedBox(height: 9),
         Text(
-          'Good to see you,',
+          'Your business, made clearer.',
           style: TextStyle(color: AppColors.muted, fontSize: 17),
         ),
         const SizedBox(height: 3),
@@ -3288,7 +3287,7 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Verified financial activity from your connected data sources. Pending transactions remain excluded until reviewed.',
+          'See how your business is doing. Discover what needs your attention.',
           style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
         const SizedBox(height: 26),
@@ -3317,7 +3316,7 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0D2A65), Color(0xFF2258CC)],
+          colors: [Color(0xFF153936), Color(0xFF28645B)],
         ),
         borderRadius: BorderRadius.circular(18),
       ),
@@ -3327,7 +3326,7 @@ class _HomePageState extends State<HomePage> {
           final button = ElevatedButton.icon(
             onPressed: () => _navigate(_Section.connections),
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-            label: const Text('Explore connections'),
+            label: const Text('Add your data'),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.white,
               foregroundColor: AppColors.blue,
@@ -3338,7 +3337,7 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'GET STARTED',
+                'YOUR NEXT STEP',
                 style: TextStyle(
                   color: Color(0xFFBED6FF),
                   fontSize: 11,
@@ -3348,7 +3347,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 8),
               Text(
-                _dailyAnalytics.isNotEmpty ? 'Review your data connections' : 'Connect your first data source',
+                _dailyAnalytics.isNotEmpty ? 'Your data is ready to explore' : 'Start with your business data',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 21,
@@ -3357,7 +3356,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 7),
               Text(
-                _dailyAnalytics.isNotEmpty ? 'Review your sources and import more data when ready.' : 'Your dashboard stays empty until verified business data is available.',
+                _dailyAnalytics.isNotEmpty ? 'You can add more files whenever you need.' : 'Add a file to discover how your business is doing.',
                 style: TextStyle(color: Color(0xFFE0EAFF), fontSize: 13),
               ),
             ],
