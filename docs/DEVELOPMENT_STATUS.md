@@ -124,3 +124,10 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - Manual drafts and overrides are reset on new upload, worksheet change, and business change to avoid cross-source leakage.
 - Unit tests cover original date visibility, invalid correction rejection and explicit overrides; widget test verifies cancel preserves block and confirmation unlocks only when the complete row passes.
 - **Latest Flutter CI pending**; no production or Supabase migration in this patch. The three source dates and financial reconciliation still require user's independent verification against NEWVAT.xlsx.
+
+## VAT workbook manual acceptance checkpoint — 2026-12-07
+- User-provided screenshot of **NEWVAT.xlsx** in the dedicated VAT Expense Report shows **all 67 VAT rows match their totals** after user-confirmed date corrections. Reported totals: before VAT **AED 19,012.81**, VAT **AED 950.64**, including VAT **AED 19,963.45**; aggregate arithmetic reconciles. This is **user-observed preview validation**, not proof of an actual financial import, ledger reconciliation, or tax deductibility.
+- Screenshot has **Including VAT** selected as expense basis; user previously tested Before VAT. Do not infer correct tax treatment or import basis. User must confirm accounting treatment and absence of duplicate/overlapping source postings before import.
+- GitHub Actions run 47839713083 verified **success** at commit fd8106d8 (preceding this status-only update), including new VAT correction tests; user-specific workbook was not executed by CI.
+- Existing original-file storage/review of 67 rows is independent of the dedicated VAT financial import. Financial posting remains unverified and not authorized; no production mutation.
+- Milestone 2 stays open for final posting-idempotency/reconciliation and broader source-type testing, and Milestone 1 acceptance is still pending.
