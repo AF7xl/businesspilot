@@ -106,3 +106,8 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - `lib/features/uploads/vat_import.dart`: dedicated VAT importer now shares strict value normalization; ISO unzoned timestamp source `2026-02-10T00:18:48.000` gives a **date-only suggestion requiring explicit user confirmation**, not an automatic conversion. `lib/features/expenses/expense_insights_page.dart` adds bulk date-suggestion confirmation for multirow sheets.
 - Regression tests added to universal mapping and VAT import tests, plus reproducible `superbase/tests/055_vat_float_precision_rollback.sql`. **Final Flutter CI after newest source code changes must be checked.**
 - **Unresolved**: the full actual VAT workbook has not been uploaded or independently verified end-to-end; source-based net+VAT=gross reconciliation and confirmation in the dedicated VAT Expense Report remain mandatory. Do not mark Milestone 2 complete or post customer expenses automatically.
+
+## Dart lint follow-up — 2026-12-07
+- User reported three `flutter analyze` informational lints on Milestone 2 branch: missing `if` blocks in `dataset_corrections_panel.dart:141` and `general_data_page.dart:182`, plus unnecessary interpolation braces in `general_data_page.dart:633`.
+- Fixed and committed on feature branch: `1c343c0dca20161abecb21a4beea3eeaac6f697c` and `2f5a1316cc7b5cad1fa226eda4e2d52b0f7f59bc`.
+- Re-fetched edited code and verified targeted expressions. No schema or production changes; behavior unaffected. Full Flutter analyzer/test CI on current head remains to be verified.
