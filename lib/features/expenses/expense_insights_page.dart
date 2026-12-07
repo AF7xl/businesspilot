@@ -447,7 +447,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Understand your spending',
+      Text('Expense Analysis',
         style:Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height:7),
       Text('Add your expenses. See where the money goes. '
