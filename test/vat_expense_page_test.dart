@@ -67,4 +67,46 @@ void main(){
     await tester.pumpAndSettle();
     expect(calls,1);
   });
+  testWidgets('manual VAT date correction is confirmed before validation',
+    (tester)async{
+    const csv='DATE,EXPENSE,WHERE,INV AMT,VAT,TOT AMOUNT\n'
+      'not-a-date,PETROL,Station,100,5,105\n';
+    await tester.pumpWidget(MaterialApp(theme:AppTheme.light,
+      home:Scaffold(body:SingleChildScrollView(
+        child:ExpenseInsightsPage(
+          businessId:'11111111-1111-4111-8111-111111111111',
+          insightsLoader:()async=>empty(),
+          fileSelector:()async=>ExpenseFile('VAT.csv',utf8.encode(csv)),
+        ),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a file'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('vat_currency')));
+    await tester.tap(find.byKey(const ValueKey('vat_currency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AED — UAE dirham').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Correct unrecognized dates'),findsOneWidget);
+    expect(find.textContaining('not-a-date'),findsWidgets);
+    expect(find.text('Import VAT expenses'),findsNothing);
+    final entry=find.byKey(const ValueKey('vat_manual_date_2'));
+    await tester.ensureVisible(entry);
+    await tester.enterText(entry,'2026-02-10');
+    await tester.ensureVisible(find.text('Confirm row 2'));
+    await tester.tap(find.text('Confirm row 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm row 2 date?'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import VAT expenses'),findsNothing);
+    await tester.ensureVisible(find.text('Confirm row 2'));
+    await tester.tap(find.text('Confirm row 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm date'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import VAT expenses'),findsOneWidget);
+  });
+
 }
