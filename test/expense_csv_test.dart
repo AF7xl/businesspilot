@@ -51,7 +51,7 @@ void main() {
     final grid=readExpenseCsv(sample);
     final mapping=autoMapExpenseHeaders(grid.first);
     mapping['category']=mapping['currency'];
-    expect(validateExpenseCsv(grid,mapping).errors.first,contains('two fields'));
+    expect(validateExpenseCsv(grid,mapping).errors.first,contains('different file column'));
   });
 
   test('rejects malformed row width, unterminated quotes and duplicate headers', () {
