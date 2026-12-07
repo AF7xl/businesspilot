@@ -15,17 +15,23 @@ typedef GenericDatasetSaver = Future<Map<String,dynamic>> Function(
   String filename,String worksheet,List<String> columns,List<List<String>> rows);
 typedef GenericDatasetLister = Future<Map<String,dynamic>> Function();
 typedef GenericDatasetDeleter = Future<Map<String,dynamic>> Function(String id);
+typedef GenericDatasetReviewer = Future<Map<String,dynamic>> Function(
+  String datasetId, DatasetKind kind, DecimalConvention convention,
+  List<DataRole> roles);
+typedef GenericDatasetReviewLister = Future<Map<String,dynamic>> Function();
 
 class GeneralDataPage extends StatefulWidget {
   const GeneralDataPage({
     super.key,required this.businessId,
-    this.picker,this.save,this.list,this.delete,
+    this.picker,this.save,this.list,this.delete,this.review,this.reviewList,
   });
   final String businessId;
   final GenericUploadPicker? picker;
   final GenericDatasetSaver? save;
   final GenericDatasetLister? list;
   final GenericDatasetDeleter? delete;
+  final GenericDatasetReviewer? review;
+  final GenericDatasetReviewLister? reviewList;
 
   @override
   State<GeneralDataPage> createState()=>_GeneralDataPageState();
@@ -35,6 +41,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
   ParsedUpload? _file;
   String? _sheet;
   List<Map<String,dynamic>> _saved=[];
+  List<Map<String,dynamic>> _reviews=[];
   bool _loading=false, _saving=false;
   String? _error,_notice;
   DatasetKind? _confirmedKind;
@@ -47,7 +54,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
   void didUpdateWidget(covariant GeneralDataPage old){
     super.didUpdateWidget(old);
     if(old.businessId!=widget.businessId){
-      _file=null;_sheet=null;_saved=[];
+      _file=null;_sheet=null;_saved=[];_reviews=[];
       _confirmedKind=null;_roles.clear();
       _decimalConvention=DecimalConvention.dot;
       _refresh();
@@ -87,6 +94,30 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     return Map<String,dynamic>.from(data);
   }
 
+  Future<Map<String,dynamic>> _reviewNative(
+      String id,DatasetKind kind,DecimalConvention decimal,
+      List<DataRole> roles)async{
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Not signed in');
+    final data=await client.rpc('save_business_dataset_review',params:{
+      'p_business_id':widget.businessId,'p_dataset_id':id,
+      'p_dataset_kind':kind.name,'p_decimal_convention':decimal.name,
+      'p_column_roles':roles.map((r)=>r.name).toList(),
+    });
+    if(data is! Map)throw const FormatException('Invalid review response');
+    return Map<String,dynamic>.from(data);
+  }
+
+  Future<Map<String,dynamic>> _reviewListNative()async{
+    final client=Supabase.instance.client;
+    if(client.auth.currentSession==null)throw StateError('Not signed in');
+    final data=await client.rpc('get_business_dataset_reviews',params:{
+      'p_business_id':widget.businessId,
+    });
+    if(data is! Map)throw const FormatException('Invalid review list');
+    return Map<String,dynamic>.from(data);
+  }
+
   Future<Map<String,dynamic>> _deleteNative(String id)async{
     final client=Supabase.instance.client;
     if(client.auth.currentSession==null)throw StateError('Not signed in');
@@ -120,11 +151,29 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         }
         datasets.add(item);
       }
-      if(mounted)setState(()=>_saved=datasets);
+      final reviewed=<Map<String,dynamic>>[];
+      if(widget.list==null || widget.reviewList!=null){
+        final rawReviews=await (widget.reviewList??_reviewListNative)();
+        if(rawReviews['success']!=true || rawReviews['read_only']!=true ||
+           rawReviews['database_writes']!=0 || rawReviews['reviews'] is! List){
+          throw const FormatException('Invalid reviewed data list');
+        }
+        for(final value in rawReviews['reviews'] as List){
+          if(value is! Map)throw const FormatException('Invalid reviewed data');
+          final item=Map<String,dynamic>.from(value);
+          if(item['id'] is! String || item['dataset_kind'] is! String ||
+             item['accepted_rows'] is! int || item['quarantined_rows'] is! int ||
+             item['file_name'] is! String){
+            throw const FormatException('Invalid reviewed data fields');
+          }
+          reviewed.add(item);
+        }
+      }
+      if(mounted)setState((){_saved=datasets;_reviews=reviewed;});
     }catch(_){
       if(mounted){
         setState((){
-          _saved=[];
+          _saved=[];_reviews=[];
           _error='We could not load your saved files. Try Refresh.';
         });
       }
@@ -173,13 +222,23 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     final columns=sheet.rows.first;
     final values=sheet.rows.skip(1).toList(growable:false);
     if(values.isEmpty)return;
+    final assessment=assessDataset(columns,values);
+    final roles=List<DataRole>.generate(columns.length,
+      (i)=>_roles[i]??assessment.columns[i].role);
+    if(!validColumnRoles(roles)){
+      setState(()=>_error='Resolve conflicting column roles before saving.');
+      return;
+    }
+    final selectedKind=_confirmedKind;
+    final decimal=_decimalConvention;
     // Only save the selected worksheet, never every sheet silently.
     final approved=await showDialog<bool>(context:context,builder:(context)=>
       AlertDialog(
         title:const Text('Save this data?'),
         content:Text('Save ${values.length} rows from "${sheet.name}"? '
           'These records will not be added to sales, expenses or profit. '
-          'You can delete this file later.'),
+          'If a data type was confirmed, a separate versioned review will be '
+          'saved. No financial records are posted. You can delete this file later.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(context,false),
             child:const Text('Cancel')),
@@ -199,13 +258,34 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         result['dataset_id'] is! String){
         throw const FormatException('Upload response could not be verified');
       }
+      String? reviewMessage;
+      if(selectedKind!=null){
+        try{
+          final review=await (widget.review??_reviewNative)(
+            result['dataset_id'] as String,selectedKind,decimal,roles);
+          if(review['success']!=true || review['already_reviewed'] is! bool ||
+             review['review_id'] is! String ||
+             review['accepted_rows'] is! num ||
+             review['quarantined_rows'] is! num ||
+             review['duplicate_rows'] is! num){
+            throw const FormatException('Unverified review response');
+          }
+          reviewMessage='Mapped review saved: '
+            '${review['accepted_rows']} reviewed, '
+            '${review['quarantined_rows']} quarantined. '
+            'No accounting entries were posted.';
+        }catch(_){
+          reviewMessage='Original data was saved, but the mapping review '
+            'was not confirmed. Upload the same file to retry safely.';
+        }
+      }
       if(!mounted)return;
       setState((){
         _file=null;_sheet=null;
         _confirmedKind=null;_roles.clear();
-        _notice=result['already_saved']==true
+        _notice=reviewMessage ?? (result['already_saved']==true
           ?'This data is already saved. Nothing was copied twice.'
-          :'Your data has been saved. It is ready for review.';
+          :'Your data has been saved. It is ready for review.');
       });
       await _refresh(preserveMessage:true);
     }catch(_){
@@ -552,6 +632,26 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         const SizedBox(height:14),_preview(),
       ],
       const SizedBox(height:18),
+      if(_reviews.isNotEmpty)...[
+        PilotCard(child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Reviewed Datasets',style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:8),
+            for(final item in _reviews.take(10))
+              Padding(padding:const EdgeInsets.symmetric(vertical:8),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text('${item['file_name']} · ${item['dataset_kind']}',
+                    style:Theme.of(context).textTheme.titleMedium),
+                  Text('${item['accepted_rows']} reviewed · '
+                    '${item['quarantined_rows']} quarantined · '
+                    '${item['duplicate_rows']} exact duplicates',
+                    style:Theme.of(context).textTheme.bodySmall),
+                ])),
+            const PilotNotice('Reviewed data is isolated from accounting totals until validation and reconciliation.'),
+          ],
+        )),
+        const SizedBox(height:18),
+      ],
       PilotCard(child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[
