@@ -203,9 +203,9 @@ BEGIN
         FROM public.business_expenses WHERE business_id=p_business_id
         GROUP BY currency,category) x),'[]'::jsonb),
     'months',coalesce((SELECT jsonb_agg(jsonb_build_object(
-      'currency',x.currency,'month',x.month,'total',x.total)
-      ORDER BY x.month,x.currency)
-      FROM (SELECT currency,to_char(expense_date,'YYYY-MM') month,
+      'currency',x.currency,'month',x.month_key,'total',x.total)
+      ORDER BY x.month_key,x.currency)
+      FROM (SELECT currency,to_char(expense_date,'YYYY-MM') AS month_key,
         sum(amount) total FROM public.business_expenses
         WHERE business_id=p_business_id
         GROUP BY currency,to_char(expense_date,'YYYY-MM')) x),'[]'::jsonb),
