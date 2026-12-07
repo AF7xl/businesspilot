@@ -41,6 +41,8 @@ dependencies:
   file_picker: ^11.0.3
   spreadsheet_decoder: ^2.3.0
   crypto: ^3.0.6
+  archive: ^4.0.9
+  xml: ^6.6.1
   url_launcher: ^6.3.2
   intl: ^0.20.2
 
