@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'expense_csv.dart';
 import 'expense_findings.dart';
+import '../uploads/business_file_reader.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/pilot_ui.dart';
 
@@ -34,6 +35,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   bool _working = false, _loading = false;
   String? _error, _notice, _filename, _batchId;
   List<List<String>>? _grid;
+  ParsedUpload? _parsedUpload;
+  String? _selectedSheet;
   Map<String,int?> _mapping = {};
   ExpenseCsvValidation? _validation;
   Map<String,dynamic>? _insights;
@@ -45,7 +48,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   void didUpdateWidget(covariant ExpenseInsightsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.businessId != widget.businessId) {
-      _grid=null; _mapping={}; _validation=null; _batchId=null;
+      _grid=null; _parsedUpload=null; _selectedSheet=null;
+      _mapping={}; _validation=null; _batchId=null;
       _refresh();
     }
   }
@@ -99,7 +103,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         file=await widget.fileSelector!();
       } else {
         final result=await FilePicker.pickFiles(
-          type:FileType.custom,allowedExtensions:['csv'],
+          type:FileType.custom,allowedExtensions:['csv','xlsx'],
           withData:true,allowMultiple:false);
         if (result!=null && result.files.isNotEmpty) {
           final item=result.files.single;
@@ -107,15 +111,15 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         }
       }
       if (file==null) return;
-      if (file.bytes.isEmpty || file.bytes.length>1024*1024) {
-        throw const FormatException('Choose a nonempty UTF-8 CSV smaller than 1 MB.');
-      }
-      final grid=readExpenseCsv(decodeExpenseCsv(file.bytes));
+      final parsed=parseBusinessFile(file.name,file.bytes);
+      final first=parsed.sheets.first;
       if (!mounted) return;
       setState(() {
-        _filename=file!.name;
-        _grid=grid;
-        _mapping=autoMapExpenseHeaders(grid.first);
+        _filename=parsed.filename;
+        _parsedUpload=parsed;
+        _selectedSheet=first.name;
+        _grid=first.rows;
+        _mapping=autoMapExpenseHeaders(first.rows.first);
         _batchId=_newUuid();
         _validation=null;
         _notice='File ready. Check the columns, then check your data.';
@@ -124,8 +128,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _grid=null;_mapping={};_validation=null;_batchId=null;
-        _error=e is FormatException?e.message:'Unable to open this CSV.';
+        _grid=null;_parsedUpload=null;_selectedSheet=null;
+        _mapping={};_validation=null;_batchId=null;
+        _error=e is FormatException?e.message:'We could not open this file.';
       });
     }
   }
@@ -144,8 +149,11 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final validation=_validation;
     final batchId=_batchId;
     final filename=_filename;
+    final sheet=_selectedSheet;
+    final sourceFileName=(sheet!=null&&sheet!='CSV file')
+      ?'${filename??''} [$sheet]':filename;
     if (_working || validation==null || !validation.valid ||
-      batchId==null || filename==null) {
+      batchId==null || filename==null || sourceFileName==null) {
       return;
     }
     final confirm=await showDialog<bool>(
@@ -168,14 +176,14 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     try {
       final dynamic result;
       if(widget.importer != null) {
-        result=await widget.importer!(batchId,filename,validation.rows);
+        result=await widget.importer!(batchId,sourceFileName,validation.rows);
       } else {
         final client=Supabase.instance.client;
         if (client.auth.currentSession==null) throw StateError('Sign in again.');
         result=await client.rpc('import_business_expenses',params:{
           'p_business_id':widget.businessId,
           'p_batch_id':batchId,
-          'p_file_name':filename,
+          'p_file_name':sourceFileName,
           'p_rows':validation.rows,
         });
       }
@@ -189,7 +197,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       setState(() {
         _notice='Added ${result['imported']} expenses. '
           '${result['skipped']} were already saved. Your spending is updated.';
-        _grid=null;_mapping={};_validation=null;_batchId=null;_filename=null;
+        _grid=null;_parsedUpload=null;_selectedSheet=null;
+        _mapping={};_validation=null;_batchId=null;_filename=null;
       });
       await _refresh();
     } catch (_) {
@@ -221,6 +230,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final grid=_grid;
     if(grid==null) return const SizedBox.shrink();
     final validation=_validation;
+    final workbook=_parsedUpload;
     return PilotCard(child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,
       children:[
@@ -230,6 +240,32 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         const SizedBox(height:18),
         PilotNotice('${_filename ?? 'Your file'} · ${grid.length-1} rows. '
           'Nothing has been saved yet.',icon:Icons.insert_drive_file_outlined),
+        if(workbook!=null&&workbook.sheets.length>1)...[
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(
+            key:const ValueKey('upload_sheet_choice'),
+            value:_selectedSheet,
+            decoration:const InputDecoration(labelText:'Choose a worksheet'),
+            isExpanded:true,
+            items:[
+              for(final sheet in workbook.sheets)
+                DropdownMenuItem(value:sheet.name,
+                  child:Text(sheet.name,overflow:TextOverflow.ellipsis)),
+            ],
+            onChanged:_working?null:(name){
+              final selected=workbook.sheets.where((s)=>s.name==name);
+              if(selected.isEmpty)return;
+              setState((){
+                _selectedSheet=selected.first.name;
+                _grid=selected.first.rows;
+                _mapping=autoMapExpenseHeaders(selected.first.rows.first);
+                _validation=null;
+                _batchId=_newUuid();
+              });
+              _validate();
+            },
+          ),
+        ],
         const SizedBox(height:18),
         LayoutBuilder(builder:(context,constraints){
           final width=constraints.maxWidth<490
@@ -447,19 +483,19 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Expense Analysis',
+      Text('Data Uploads',
         style:Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height:7),
-      Text('Add your expenses. See where the money goes. '
-        'Find things worth checking.',
+      Text('Upload CSV or Excel files, check the data, '
+        'then see your spending clearly.',
         style:Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height:20),
       PilotCard(child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,
         children:[
           const PilotSectionTitle('1. Add your expense file',
-            subtitle:'Choose a CSV file from Excel or your accounting app. '
-              'Up to 100 rows at a time.',
+            subtitle:'Choose an Excel (.xlsx) or CSV (.csv) file with expenses. '
+              'Up to 100 rows per worksheet.',
             icon:Icons.cloud_upload_outlined),
           const SizedBox(height:16),
           Wrap(spacing:10,runSpacing:10,children:[
