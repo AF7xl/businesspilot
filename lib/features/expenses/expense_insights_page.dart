@@ -483,7 +483,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Data Uploads',
+      Text('Expense Analysis',
         style:Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height:7),
       Text('Upload CSV or Excel files, check the data, '
