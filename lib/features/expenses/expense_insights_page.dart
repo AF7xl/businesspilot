@@ -270,7 +270,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         if(validation!=null)...[
           const SizedBox(height:16),
           PilotNotice(validation.valid
-            ? 'All ${validation.rows.length} rows look good. Ready to add.'
+            ? 'Your ${validation.rows.length} ${validation.rows.length == 1 ? 'row looks' : 'rows look'} good. Ready to add.'
             : 'Some rows need fixing. Nothing has been added.',
             isError:!validation.valid,
             icon:validation.valid?Icons.check_circle_outline:Icons.info_outline),
