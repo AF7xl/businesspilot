@@ -53,3 +53,30 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - Confirmed staging database retains 0 business_dataset_reviews outside test transactions; no test rows were left behind.
 - Compatibility: review-history fetch failure now leaves original uploaded files visible and shows a non-destructive warning. New Flutter regression test added.
 - Remaining checks include latest CI green, real authenticated HTTP/RLS integration, real-device preview, and the broader cleaning/financial reconciliation functionality; do **not** mark Milestone 2 complete.
+
+## New verified work — 2026-12-07: Correction and adaptive analysis
+
+### Committed in feature/049-universal-data-profiling
+- `superbase/migrations/051_universal_dataset_corrections.sql`: immutable correction sets by review, server-side revalidation, recomputed duplicate count, owner-only APIs and RLS.
+- `superbase/migrations/052_revalidate_corrections_from_original.sql`: essential financial accuracy patch; original unmodified source values are used for every correction replay (prevents comma-decimal reinterpretation).
+- `superbase/migrations/053_latest_corrections_in_review_history.sql`: latest correction counts and issues reflected in owner review history.
+- `lib/features/uploads/dataset_corrections_panel.dart`: owner-accessible row corrections, explicit confirmation, row-specific errors, warning states and read-only financial boundary.
+- `lib/features/uploads/safe_dataset_insights.dart`: category-specific reviewed row/status/product/supplier counts, excludes quarantined records and never computes unverified monetary totals.
+- `lib/features/uploads/general_data_page.dart`: review correction entry and refreshed coverage/history.
+- New `test/dataset_corrections_panel_test.dart`, `test/safe_dataset_insights_test.dart`, and database rollback-only `superbase/tests/052_universal_correction_roundtrip_rollback.sql`. 
+- `docs/milestone-02-staging-rollback.md` documents non-destructive disable procedure and remaining safety gates.
+
+### Staging state
+- Project `jebtzfbywaemiwargyxb`: migrations `bp_051`, `bp_052`, `bp_053` were successfully applied in staging **only**.
+- Executed rollback-only SQL tests (all returned no exceptions): invalid numeric and duplicate correction -> all rows valid after edits; identical corrections in reordered input idempotently return same revision; changed records reflected in history; comma decimal `1.234,50` safely remains `1234.50` after replay; invalid duplicate edits and unauthorized access denied.
+- Security check: new correction table RLS enabled, direct authenticated insert denied, anon RPC execution denied, authenticated owner-scoped RPC available. Zero stored synthetic correction batches after rollback tests.
+- Advisory warnings remain: leaked-password protection disabled and existing/added exposed SECURITY DEFINER owner-scoped functions need security review.
+- **Latest branch CI must still pass**: initial new widget test failed due to Dart Map equality assertion, corrected in `0976e426`; do not mark this milestone verified until post-fix CI succeeds.
+- UI/browser and actual customer data walkthrough unverified.
+
+### Remaining blockers
+- Date format/timezone and currency/business semantics confirmed server-side; replace current unverified date handling.
+- Type-specific source accounting rules, approved atomic financial posting, cross-source reconciliation and finance golden fixtures.
+- Multi-user authenticated HTTP tenant isolation; parallel retries and reconciliation test.
+- Real-world messy VAT workbook validation error diagnosis; real sample data and responsive workflow verification.
+- Confirm Milestone 1 manual acceptance; do not merge PR #6 or deploy to production before acceptance.
