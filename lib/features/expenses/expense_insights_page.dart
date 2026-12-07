@@ -21,9 +21,11 @@ class ExpenseInsightsPage extends StatefulWidget {
   const ExpenseInsightsPage({
     super.key,required this.businessId,
     this.insightsLoader,this.fileSelector,this.importer,this.vatImporter,
+    this.vatSummaryLoader,
   });
   final String businessId;
   final Future<Map<String,dynamic>> Function()? insightsLoader;
+  final Future<Map<String,dynamic>> Function()? vatSummaryLoader;
   final Future<ExpenseFile?> Function()? fileSelector;
   final Future<Map<String,dynamic>> Function(String batchId,String filename,
     List<Map<String,String>> rows)? importer;
@@ -43,6 +45,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   Map<String,int?> _mapping = {};
   ExpenseCsvValidation? _validation;
   Map<String,dynamic>? _insights;
+  Map<String,dynamic>? _vatSummary;
   String? _vatCurrency;
   bool _vatGross=true;
   VatImportPreview? _vatPreview;
@@ -90,12 +93,35 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         raw['recent_imports'] is! List) {
         throw const FormatException('Analytics response failed validation.');
       }
+      Map<String,dynamic>? vat;
+      try{
+        final dynamic vr;
+        if(widget.vatSummaryLoader!=null){
+          vr=await widget.vatSummaryLoader!();
+        }else if(widget.insightsLoader!=null){
+          vr=null; // Existing widget tests have no backend.
+        }else{
+          vr=await Supabase.instance.client.rpc(
+            'get_business_vat_expense_summary',
+            params:{'p_business_id':widget.businessId});
+        }
+        if(vr is Map && vr['success']==true &&
+          vr['read_only']==true && vr['database_writes']==0 &&
+          vr['totals'] is List){
+          vat=Map<String,dynamic>.from(vr);
+        }
+      }catch(_){
+        // Expense totals must remain available even if VAT detail is offline.
+      }
       if (!mounted) return;
-      setState(()=>_insights=Map<String,dynamic>.from(raw));
+      setState((){
+        _insights=Map<String,dynamic>.from(raw);
+        _vatSummary=vat;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _insights=null;
+        _insights=null;_vatSummary=null;
         _error='We could not show your spending right now. Check your internet and try Refresh.';
       });
     } finally { if (mounted) setState(()=>_loading=false); }
@@ -535,6 +561,29 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
           Text('Different currencies are shown separately. '
             'This is spending, not profit.',
             style:Theme.of(context).textTheme.bodySmall),
+          if(_vatSummary!=null && (_vatSummary!['totals'] as List).isNotEmpty)...[
+            const SizedBox(height:16),
+            PilotCard(child:Column(
+              crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const PilotSectionTitle('VAT Breakdown',
+                  subtitle:'VAT is shown separately from the amount used in spending reports.'),
+                const SizedBox(height:12),
+                for(final t in _vatSummary!['totals'] as List)...[
+                  Text('${t['currency']} · ${t['count']} VAT expenses',
+                    style:Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height:4),
+                  Text('Before VAT: ${_money(t['net_total'],'${t['currency']}')}'),
+                  Text('VAT: ${_money(t['vat_total'],'${t['currency']}')}'),
+                  Text('Including VAT: ${_money(t['gross_total'],'${t['currency']}')}'),
+                  Text('Spending uses: ${t['basis']=='gross'?'Including VAT':'Before VAT'}',
+                    style:Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height:12),
+                ],
+                Text('These totals do not determine whether VAT can be reclaimed.',
+                  style:Theme.of(context).textTheme.bodySmall),
+              ],
+            )),
+          ],
           const SizedBox(height:23),
           PilotCard(background:AppColors.softBlue,child:Column(
             crossAxisAlignment:CrossAxisAlignment.start,children:[
