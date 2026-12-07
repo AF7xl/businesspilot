@@ -31,18 +31,18 @@ void main() {
 
     await tester.tap(find.text('Start review'));
     await tester.pumpAndSettle();
-    expect(find.text('Review transaction'), findsOneWidget);
-    expect(find.text('Approve for reports'), findsOneWidget);
-    expect(find.text('Exclude from reports'), findsOneWidget);
+    expect(find.text('Check this sale'), findsOneWidget);
+    expect(find.text('Count this sale'), findsOneWidget);
+    expect(find.text('Leave it out'), findsOneWidget);
 
-    await tester.tap(find.text('Check decision'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter 12–1000 characters.'), findsOneWidget);
-    expect(find.text('Review transaction'), findsOneWidget);
+    expect(find.text('Please write a short reason (at least 12 characters).'), findsOneWidget);
+    expect(find.text('Check this sale'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Review transaction'), findsNothing);
+    expect(find.text('Check this sale'), findsNothing);
   });
 
   testWidgets('non-pending transactions are rejected before a server call',
@@ -68,7 +68,7 @@ void main() {
     ));
     await tester.tap(find.text('Start review'));
     await tester.pumpAndSettle();
-    expect(find.text('Review transaction'), findsNothing);
+    expect(find.text('Check this sale'), findsNothing);
     expect(find.textContaining('not eligible for review'), findsOneWidget);
   });
 }
