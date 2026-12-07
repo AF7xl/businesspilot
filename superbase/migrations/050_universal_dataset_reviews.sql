@@ -130,27 +130,22 @@ BEGIN
       v_role:=v_mapped_roles[v_j+1];
       v_col:=v_source.column_names->>v_j;
       IF v_cell<>'' AND v_role IN ('money','quantity') THEN
+        v_numeric:=NULL;
         IF p_decimal_convention='dot' THEN
-          IF v_cell !~ '^-?([0-9]+|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]{1,4})?$' THEN
-            v_bad:=true;
-          ELSE
+          IF v_cell ~ '^-?([0-9]+|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]{1,4})?$' THEN
             v_numeric:=replace(v_cell,',','');
           END IF;
         ELSE
-          IF v_cell !~ '^-?([0-9]+|[1-9][0-9]{0,2}(\.[0-9]{3})+)(,[0-9]{1,4})?$' THEN
-            v_bad:=true;
-          ELSE
+          IF v_cell ~ '^-?([0-9]+|[1-9][0-9]{0,2}(\.[0-9]{3})+)(,[0-9]{1,4})?$' THEN
             v_numeric:=replace(replace(v_cell,'.',''),',','.');
           END IF;
         END IF;
-        IF v_bad AND (v_numeric IS NULL OR
-          (p_decimal_convention='dot' AND v_cell !~ '^-?([0-9]+|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]{1,4})?$') OR
-          (p_decimal_convention='comma' AND v_cell !~ '^-?([0-9]+|[1-9][0-9]{0,2}(\.[0-9]{3})+)(,[0-9]{1,4})?$')) THEN
+        IF v_numeric IS NULL THEN
+          v_bad:=true;
           v_row_issues:=v_row_issues||jsonb_build_array(jsonb_build_object(
             'column',v_col,'code','invalid_number',
             'message','Invalid or ambiguous number for selected format'));
           v_out:=v_out||jsonb_build_array(v_cell);
-          v_numeric:=NULL;
           CONTINUE;
         END IF;
         IF length(v_numeric)>22 OR length(split_part(v_numeric,'.',1))>16 THEN
