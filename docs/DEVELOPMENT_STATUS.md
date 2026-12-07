@@ -208,3 +208,22 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - UI diagnosis: review action was rendered deeper in `_preview()` while the blocking message appeared above upload card; customers saw no immediate path forward.
 - Commit `5f22741f`: moved matching-row **Compare row 47 with row 43** review CTA and separately gated **Review approved import** action into a dedicated card immediately beneath the top message, leaving backend guards intact and avoiding duplicate controls in VAT preview.
 - Previous Flutter CI and lint-fix CI passed through `6be8744d`. New action-placement commit needs its own CI and browser-width acceptance. No real business data or production changes.
+
+## URGENT: October VAT workbook date-locale defect — 2026-12-07
+
+### Verified staging facts (read-only investigation)
+- User's monthly expense screenshot placed October workbook NEWVAT.xlsx across February, March, May, June, July, August, September, October and November.
+- Read-only staging check confirmed NEWVAT.xlsx [Sheet1] posted 67 records (0 skipped). Records identified as VAT worksheet (Sheet1) have 67 unique external IDs: **32 in October (AED 4,823.95), 35 outside October (AED 15,139.50)**. All 67 amount totals equal **AED 19,963.45** including VAT, but this does NOT validate their recorded dates. Other staging expenses and currencies are separate.
+- The saved ORIGINAL DATA copy already includes parsed text such as 2026-02-10T00:18:48.000. This is NOT proof of the original Excel cell's display format or underlying date serial. Hypothesis: 02/10/2026 intended as 2 October was interpreted as February 10. Original NEWVAT.xlsx and source date formats must be inspected before any correction.
+- **No corrections, deletions or re-imports** of these real posted expenses were performed during this investigation.
+
+### Prevention and analytics safeguards
+- New local VAT date-pattern check flags repeated day-of-month across 4+ months and prevents new suspicious VAT imports; never silently swaps dates. Unit tests cover synthetic October swap and genuine dates.
+- Staging-only migration bp_066_vat_date_inversion_guard successfully applied after fixing a malformed SQL draft. This blocks suspicious dates during server preflight. Synthetic rollback test passed for incorrect dates rejected and genuine October dates accepted; regression test stored under superbase/tests/066_vat_date_inversion_rollback.sql.
+- Staging-only migration bp_067_expense_date_quality_flag successfully applied. Read-only analytics returns date_quality warning for currently affected VAT rows; authenticated owner-scoped test passed. UI displays a clear warning on monthly spending, removes misleading claims of complete records. Flutter widget regression test added.
+- Latest branch-head GitHub CI pending; no production merge or deployment.
+
+### Data repair remains explicitly unapproved
+- **Do not re-import corrected file**: current external_id incorporates date, making corrected dates look like entirely new expenses and risking double counting.
+- Need original XLSX file (not merely screenshots or parsed source copy) and owner-reviewed evidence for original date convention. Build explicit source-row to posted-expense reconciliation with old/new date diff, immutable audit, ownership checks, atomic update, post-write amount and VAT conservation tests, and safe rollback. Do not modify posted financial records without explicit authorization.
+- This is an active Milestone 2 blocker; do not advance milestones.
