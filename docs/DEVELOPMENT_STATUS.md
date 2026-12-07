@@ -111,3 +111,8 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - User reported three `flutter analyze` informational lints on Milestone 2 branch: missing `if` blocks in `dataset_corrections_panel.dart:141` and `general_data_page.dart:182`, plus unnecessary interpolation braces in `general_data_page.dart:633`.
 - Fixed and committed on feature branch: `1c343c0dca20161abecb21a4beea3eeaac6f697c` and `2f5a1316cc7b5cad1fa226eda4e2d52b0f7f59bc`.
 - Re-fetched edited code and verified targeted expressions. No schema or production changes; behavior unaffected. Full Flutter analyzer/test CI on current head remains to be verified.
+
+## VAT date warnings UX — 2026-12-07
+- User screenshot shows rows with explicit proposed dates (e.g., `2026-02-10`, `2026-03-10`, `2026-05-10`, `2026-06-10`). These are **suggestions** generated from ISO timestamp values; data posting remains blocked until user confirms and VAT arithmetic passes.
+- Moved existing bulk `Review all ... suggested dates` action **above** the expanded validation errors so customers can find it without scrolling past 20 errors. Limit repeated per-row date buttons to the first five while retaining all suggestions in the confirmation dialog. No automatic date approval, backend, or financial changes. Commit `c4ebe900`.
+- Next manual validation: confirm source dates against original workbook, use bulk confirmation, examine remaining VAT errors / before-VAT + VAT vs total, do not post expenses until reconciliation and duplicate check.
