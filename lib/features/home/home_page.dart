@@ -777,7 +777,7 @@ class _HomePageState extends State<HomePage> {
           spacing: 12,
           runSpacing: 10,
           children: [
-            const Text('Verified sales · Last 30 days',
+            const Text('Your sales · Last 30 days',
                 style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -840,11 +840,11 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Daily approved net sales',
+          const Text('Sales each day',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
                   color: AppColors.navy)),
           const SizedBox(height: 5),
-          const Text('Tap a date to inspect its totals. No data-source completeness is implied.',
+          const Text('Tap a day to see its sales. Make sure your data is up to date.',
               style: TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 16),
           SingleChildScrollView(
@@ -3235,14 +3235,100 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// Customer-first landing page. Keep legacy connection diagnostics
+  /// available for administrators without showing them by default.
+  Widget _dataHub() {
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        Text('Add your business data',
+          style:Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height:7),
+        Text('Your data helps BusinessPilot show what is happening '
+          'and what you can improve.',
+          style:Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height:18),
+        Container(
+          width:double.infinity,
+          padding:const EdgeInsets.all(22),
+          decoration:_cardDecoration(),
+          child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,
+            children:[
+              const Icon(Icons.receipt_long_outlined,
+                color:AppColors.gold,size:28),
+              const SizedBox(height:12),
+              Text('Start with your expenses',
+                style:Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height:5),
+              Text('Add a CSV file of what you spent. We will '
+                'organize it and show you simple insights.',
+                style:Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height:14),
+              FilledButton.icon(
+                onPressed:()=>_navigate(_Section.expenses),
+                icon:const Icon(Icons.arrow_forward_rounded,size:18),
+                label:const Text('Add expenses'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height:14),
+        Container(
+          decoration:_cardDecoration(),
+          child:ExpansionTile(
+            leading:const Icon(Icons.settings_input_component_outlined,
+              color:AppColors.blue),
+            title:const Text('Advanced connections and tools'),
+            subtitle:const Text('For POS connections, sales-file checks, '
+              'and technical setup.'),
+            children:[Padding(
+              padding:const EdgeInsets.all(16),
+              child:_connections(),
+            )],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _salesHome() {
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        Text('Understand your sales',
+          style:Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height:7),
+        Text('See sales that have been checked and added to your reports.',
+          style:Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height:19),
+        _analyticsSummaryPanel(),
+        const SizedBox(height:18),
+        Container(
+          decoration:_cardDecoration(),
+          child:ExpansionTile(
+            leading:const Icon(Icons.manage_search_outlined,
+              color:AppColors.blue),
+            title:const Text('Advanced sales checks'),
+            subtitle:const Text('Extra tools for testing and checking data.'),
+            children:[Padding(
+              padding:const EdgeInsets.all(16),
+              child:_reconciliationPreviewPanel(),
+            )],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _sectionBody() {
     switch (_selected) {
       case _Section.overview:
         return _overview();
       case _Section.connections:
-        return _connections();
+        return _dataHub();
       case _Section.sales:
-        return _reconciliationPreviewPanel();
+        return _salesHome();
       case _Section.expenses:
         return ExpenseInsightsPage(businessId:widget.business['id'] as String);
       case _Section.products:
@@ -6363,7 +6449,7 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Your saved business details (read-only for now).',
+          'These are the details we use for your reports.',
           style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 23),
@@ -6432,6 +6518,7 @@ class _HomePageState extends State<HomePage> {
   BoxDecoration _cardDecoration() => BoxDecoration(
     color: Colors.white,
     border: Border.all(color: AppColors.border),
-    borderRadius: BorderRadius.circular(17),
+    borderRadius: BorderRadius.circular(20),
+    boxShadow: const [BoxShadow(color: Color(0x07162B2E), blurRadius: 20, offset: Offset(0, 6))],
   );
 }
