@@ -1,0 +1,55 @@
+# Milestone 2 — Universal Data Cleaning and Analysis Engine
+
+**Status:** In progress; first conservative classifier and profile preview committed. Not production-ready or accepted.
+
+## Non-negotiable behavior
+
+BusinessPilot accepts heterogeneous business datasets, not merely sales/expenses. A single workbook can include unrelated sheets. Each sheet is classified independently. Unknown and conflicting data remains **unknown**, never coerced to a sales or expense ledger. Header-based guesses are suggestions, not verified financial meaning. Original bytes/values must be kept retrievable and source provenance preserved. Data analysis is limited to facts supported by the actual uploaded fields, owner-confirmed semantics and trusted calculation rules.
+
+## Dataset families
+
+- Sales/receipts and sales line-items (realized, refunded, voided, pending distinguished)
+- Expenses/bills/vendor purchases (gross/net/tax, credits, approved/draft)
+- Estimates/quotations/proposals (pipeline, acceptance rate, **never booked as revenue**)
+- Invoices/accounts receivable (issued/paid/overdue, not automatically sales or cash)
+- Payments/cash/bank settlements (separate from invoicing and sales to prevent double-counting)
+- Returns/refunds/credit notes
+- Inventory, stock movements, product catalog and reorder levels
+- Supplier purchase orders, purchase bills, procurement
+- Customers/leads, projects/jobs, staff/attendance and other operational tables
+- Unknown/custom datasets; meaningful non-financial counts and completeness only
+
+## Required processing contract
+
+1. **Intake:** CSV/XLSX and ultimately cloud files/POS APIs; file size and decompression limits; safe formula handling; file/sheet origin, timestamps, hashes, organization ownership.
+2. **Identify:** deterministic header signals + document/sheet metadata; independent confidence; conflicting categories go to unknown. Never make financial classifications merely from generic Date/Amount/Status headings.
+3. **Mapping:** user explicitly chooses record type and maps actual columns to semantic fields. Store versioned mappings per source, currency, timezone, locale, day/month order, accounting sign convention and status rules. Show per-field examples before approval.
+4. **Normalization:** non-destructive normalized output plus raw value and correction reason. Parse dates, decimal/thousand separators, tax, discounts and amounts with confirmed locale. Reject ambiguous or invalid conversions, don't quietly assume an exchange rate.
+5. **Validation:** per-row error catalog, nulls, wrong types, impossible totals, invalid currency, duplicate external IDs and exact duplicates. Separate warnings from hard errors; preview accepted/rejected/quarantined counts; show corrections before saving.
+6. **Persistence:** org-scoped staging/quarantine, owner-approved atomic import, immutable original and mapping snapshots, durable error history, idempotent hashes and source-specific uniqueness, isolated jobs and replay-safe retries. Supabase RLS/ACL and function EXECUTE grants must be verified in staging with cross-org tests.
+7. **Reconciliation:** relate invoice/payment/sale/refund/credit note records without adding them together; explicit match decisions, evidence and audit; no duplicate accounting across CSV and POS.
+8. **Analysis eligibility:** unlock only evidence-backed KPI groups. Counts, missingness, and safe distributions can work for unknown tables; financial metrics require confirmed mappings, valid currency/status and reconciliation. Date trends require verified date semantics and timezone; profitability requires cost basis and compatible sales.
+9. **UI:** one upload entry, data-type suggestion + confirmation, interactive mapping/cleaning preview, actionable error corrections, quality score *with clearly documented denominator*, import history and freshness, analytics pages only when data supports them.
+10. **Automated operations:** future Drive/OneDrive scheduled ingestion with permission minimization, retries, credential rotation, change detection, audit, alerts; not a prerequisite for a safe manual pilot.
+
+## First implementation, branch feature/049-universal-data-profiling
+
+- `lib/features/uploads/universal_data_assessment.dart`: conservative local table classifier, recognized column roles, completeness, strict unambiguous numeric flagging, exact duplicate-row review, analysis eligibility/blocks.
+- `lib/features/uploads/general_data_page.dart`: displays detected category, confidence caution, safe analysis, blocked financial analyses and review issues before storing.
+- `test/universal_data_assessment_test.dart`: ambiguity, quotations, expenses, duplicates, and non-financial categories.
+- Existing generic upload saver, Supabase security, financial canonical tables and production database remain unchanged. **The initial implementation is a local preview, not yet durable normalized analytics.**
+
+## Release gates still open
+
+- [ ] Milestone 1 premium UX accepted (its documented acceptance checklist remains open).
+- [ ] Data family coverage expanded and confirmed via real anonymized sample files from different businesses.
+- [ ] Explicit mapping UI, saved source/mapping versions and correction workflow.
+- [ ] Locale normalization with error visibility, no silent transformations.
+- [ ] Safe staging/review pipeline and atomic persistence for approved normalized records.
+- [ ] Tenant isolation, unauthorized RPC, duplicate replay, concurrent retry and rollback tests pass in staging.
+- [ ] Cross-source reconciliation and financial analytics verified against independent golden fixtures.
+- [ ] Dataset-specific interactive dashboards and disabled/unsupported KPI explanations.
+- [ ] Full Flutter analyze/test CI green, responsive UI and customer acceptance.
+- [ ] Only then consider a production migration and customer pilot.
+
+**Scope decision:** Do not deploy a generic function that automatically turns arbitrary spreadsheets into financial postings. Unknown is a legitimate and safe output.
