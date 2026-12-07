@@ -8,11 +8,13 @@ import '../../core/theme/app_theme.dart';
 import 'transaction_review_flow.dart';
 import 'pending_review_panel.dart';
 import 'review_history_panel.dart';
+import '../expenses/expense_insights_page.dart';
 
 enum _Section {
   overview,
   connections,
   sales,
+  expenses,
   products,
   analyst,
   reports,
@@ -2318,6 +2320,12 @@ class _HomePageState extends State<HomePage> {
                   isDrawer,
                 ),
                 _navTile(
+                  _Section.expenses,
+                  Icons.receipt_long_outlined,
+                  'Expense insights',
+                  isDrawer,
+                ),
+                _navTile(
                   _Section.products,
                   Icons.inventory_2_outlined,
                   'Products',
@@ -2460,6 +2468,8 @@ class _HomePageState extends State<HomePage> {
         return 'Data connections';
       case _Section.sales:
         return 'Sales analytics';
+      case _Section.expenses:
+        return 'Expense insights';
       case _Section.products:
         return 'Products';
       case _Section.analyst:
@@ -3234,6 +3244,8 @@ class _HomePageState extends State<HomePage> {
         return _connections();
       case _Section.sales:
         return _reconciliationPreviewPanel();
+      case _Section.expenses:
+        return ExpenseInsightsPage(businessId:widget.business['id'] as String);
       case _Section.products:
         return _productsSection();
       case _Section.analyst:
