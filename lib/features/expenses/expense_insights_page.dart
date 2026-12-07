@@ -236,12 +236,21 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         throw const FormatException('Unverified VAT preflight');
       }
       if(preflight['requires_manual_review']==true){
+        final overlaps=preflight['possible_overlaps'] as List;
+        final conflicts=preflight['id_conflicts'] as List;
+        final rows=<String>{};
+        for(final candidate in [...overlaps,...conflicts]){
+          if(candidate is Map && candidate['row'] is int){
+            rows.add('${candidate['row']}');
+          }
+        }
         if(mounted){
-          setState(()=>_error='Import blocked: '
-            '${(preflight['possible_overlaps'] as List).length} possible '
-            'cross-file overlaps and '
-            '${(preflight['id_conflicts'] as List).length} conflicting IDs. '
-            'These need reconciliation before posting.');
+          setState(()=>_error='Import blocked for review: '
+            '${overlaps.length} possible overlaps, '
+            '${conflicts.length} conflicting IDs. '
+            '${rows.isEmpty?'':'Affected source rows: ${rows.join(', ')}. '}'
+            'An owner must reconcile these records against existing '
+            'expenses before any financial posting. Nothing was imported.');
         }
         return;
       }
