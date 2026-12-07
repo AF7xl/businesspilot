@@ -54,8 +54,8 @@ List<List<String>> readExpenseCsv(String input) {
       field.write(ch);
       atFieldStart = false;
     }
-    if (records.length > 2001) {
-      throw const FormatException('CSV supports at most 2000 expense rows.');
+    if (records.length > 101) {
+      throw const FormatException('CSV supports at most 100 expense rows.');
     }
   }
   if (quoted) throw const FormatException('CSV contains an unclosed quote.');
