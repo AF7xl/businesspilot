@@ -23,6 +23,9 @@ class ParsedUpload {
 ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
   final name=filename.trim();
   final ext=name.toLowerCase().split('.').last;
+  if(name.length>100){
+    throw const FormatException('Please shorten the file name to 100 characters.');
+  }
   if(!{'csv','xlsx'}.contains(ext)){
     throw const FormatException('Choose an Excel (.xlsx) or CSV (.csv) file.');
   }
@@ -31,6 +34,13 @@ ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
   }
   if(ext=='csv'){
     final grid=readExpenseCsv(decodeExpenseCsv(bytes));
+    for(final row in grid){
+      for(final value in row){
+        if(value.length>1000||value.trimLeft().startsWith('=')){
+          throw const FormatException('A cell has too much text or a formula. Export plain values first.');
+        }
+      }
+    }
     return ParsedUpload(name,[UploadSheet('CSV file',grid)]);
   }
   if(bytes.length<4 || bytes[0]!=0x50||bytes[1]!=0x4b){
