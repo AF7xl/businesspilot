@@ -5,10 +5,13 @@ import 'universal_data_assessment.dart';
 enum DecimalConvention { dot, comma }
 
 class MappingReviewIssue {
-  const MappingReviewIssue(this.rowNumber, this.column, this.message);
+  const MappingReviewIssue(this.rowNumber, this.column, this.message,
+      {this.originalValue = ''});
   final int rowNumber;
   final String column;
   final String message;
+  /// Exact source cell text for owner-only diagnosis. Never auto-correct it.
+  final String originalValue;
 }
 
 class MappingReview {
@@ -51,7 +54,8 @@ MappingReview reviewMappedRows(List<String> headers, List<List<String>> rows,
         final normalizedNumber = _canonicalDecimal(proposed, convention);
         if (normalizedNumber == null) {
           issues.add(MappingReviewIssue(rowIndex + 2, headers[columnIndex],
-              'Invalid or ambiguous number for the selected format'));
+              'Invalid or ambiguous number for the selected format',
+              originalValue: original));
         } else {
           proposed = normalizedNumber;
         }
