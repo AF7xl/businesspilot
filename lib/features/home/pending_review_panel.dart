@@ -114,7 +114,7 @@ class _PendingReviewPanelState extends State<PendingReviewPanel> {
     } catch (_) {
       if (!mounted || request != _request) return;
       setState(() {
-        _error = 'Pending transactions could not be loaded. Refresh and try again.';
+        _error = 'We could not load these sales. Tap Refresh to try again.';
         _rows = [];
         _hasMore = false;
       });
@@ -158,7 +158,7 @@ class _PendingReviewPanelState extends State<PendingReviewPanel> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Pending transaction reviews',
+                Text('Transaction Review',
                     style: Theme.of(context).textTheme.titleLarge),
                 OutlinedButton.icon(
                   onPressed: _reviewing || _loading ? null : () => _load(_page),
@@ -178,7 +178,7 @@ class _PendingReviewPanelState extends State<PendingReviewPanel> {
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.redAccent)),
             if (!_loading && _error == null && _rows.isEmpty)
-              const Text('No pending transactions on this page.'),
+              const Text('All caught up. Nothing needs checking right now.'),
             if (!_loading && _error == null)
               ..._rows.map((item) {
                 final source = Map<String, dynamic>.from(item['source'] as Map);
@@ -194,7 +194,7 @@ class _PendingReviewPanelState extends State<PendingReviewPanel> {
                         '${item['is_cancelled'] == true ? ' · Cancelled' : ''}'),
                     trailing: OutlinedButton(
                       onPressed: _reviewing ? null : () => _review(item),
-                      child: const Text('Review'),
+                      child: const Text('Check sale'),
                     ),
                   ),
                 );
@@ -208,7 +208,7 @@ class _PendingReviewPanelState extends State<PendingReviewPanel> {
                 TextButton(
                   onPressed: _loading || _reviewing || _page == 0
                       ? null : () => _load(_page - 1),
-                  child: const Text('Previous'),
+                  child: const Text('Back'),
                 ),
                 TextButton(
                   onPressed: _loading || _reviewing || !_hasMore

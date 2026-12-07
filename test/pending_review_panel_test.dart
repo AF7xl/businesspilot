@@ -56,9 +56,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Pending transaction reviews'), findsOneWidget);
+    expect(find.text('Transaction Review'), findsOneWidget);
     expect(find.textContaining('TEST-RECEIPT'), findsOneWidget);
-    await tester.tap(find.text('Review'));
+    await tester.tap(find.text('Check sale'));
     await tester.pumpAndSettle();
     expect(reviewed?['transaction_id'], 'TEST-RECEIPT');
     expect(reviewed?['status'], 'pending_review');
@@ -80,8 +80,8 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.textContaining('could not be loaded'), findsOneWidget);
-    expect(find.text('Review'), findsNothing);
+    expect(find.textContaining('could not load'), findsOneWidget);
+    expect(find.text('Check sale'), findsNothing);
     expect(called, isFalse);
   });
 
@@ -97,7 +97,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('No pending transactions on this page.'), findsOneWidget);
-    expect(find.text('Review'), findsNothing);
+    expect(find.text('All caught up. Nothing needs checking right now.'), findsOneWidget);
+    expect(find.text('Check sale'), findsNothing);
   });
 }

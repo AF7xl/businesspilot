@@ -124,7 +124,7 @@ class _ReviewHistoryPanelState extends State<ReviewHistoryPanel> {
       setState(() {
         _events = [];
         _hasMore = false;
-        _error = 'Review history could not be loaded. Check your login and refresh.';
+        _error = 'We could not show your past decisions. Try Refresh.';
       });
     } finally {
       if (mounted && _requestId == requestId) {
@@ -173,11 +173,11 @@ class _ReviewHistoryPanelState extends State<ReviewHistoryPanel> {
               ),
             ],
           ),
-          Text('Source: ${e['source_name']} · Sale date: ${e['transaction_date']}'),
-          Text('Reviewed: $reviewedAt (device local time)'),
-          Text('Current status: ${e['current_state']}'),
+          Text('From ${e['source_name']} · ${e['transaction_date']}'),
+          Text('Checked on $reviewedAt'),
+          Text('Now: ${e['current_state']}'),
           const SizedBox(height: 7),
-          Text('Reason: ${e['reason']}'),
+          Text('Why: ${e['reason']}'),
         ],
       ),
     );
@@ -196,27 +196,25 @@ class _ReviewHistoryPanelState extends State<ReviewHistoryPanel> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Transaction review history',
+                Text('Review History',
                     style: Theme.of(context).textTheme.titleLarge),
                 OutlinedButton.icon(
                   onPressed: _loading ? null : () => _load(_page),
                   icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Refresh history'),
+                  label: const Text('Refresh'),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             const Text(
-              'Read-only audit trail of approvals and exclusions. '
-              'It shows the recorded decision, reason, source, and time. '
-              'History entries cannot be changed here.',
+              'See which sales you counted, which you left out, and why.',
             ),
             const SizedBox(height: 12),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.redAccent)),
             if (!_loading && _error == null && _events.isEmpty)
-              const Text('No review decisions have been recorded yet.'),
+              const Text('You have not reviewed any sales yet.'),
             if (!_loading && _error == null)
               ..._events.map(_eventCard),
             const SizedBox(height: 4),

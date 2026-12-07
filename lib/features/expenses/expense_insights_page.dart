@@ -1,0 +1,496 @@
+import 'dart:math';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'expense_csv.dart';
+import 'expense_findings.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/pilot_ui.dart';
+
+class ExpenseFile {
+  const ExpenseFile(this.name,this.bytes);
+  final String name;
+  final List<int> bytes;
+}
+
+/// Optional dependencies permit widget tests without a real backend.
+class ExpenseInsightsPage extends StatefulWidget {
+  const ExpenseInsightsPage({
+    super.key,required this.businessId,
+    this.insightsLoader,this.fileSelector,this.importer,
+  });
+  final String businessId;
+  final Future<Map<String,dynamic>> Function()? insightsLoader;
+  final Future<ExpenseFile?> Function()? fileSelector;
+  final Future<Map<String,dynamic>> Function(String batchId,String filename,
+    List<Map<String,String>> rows)? importer;
+
+  @override
+  State<ExpenseInsightsPage> createState() => _ExpenseInsightsPageState();
+}
+
+class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
+  bool _working = false, _loading = false;
+  String? _error, _notice, _filename, _batchId;
+  List<List<String>>? _grid;
+  Map<String,int?> _mapping = {};
+  ExpenseCsvValidation? _validation;
+  Map<String,dynamic>? _insights;
+
+  @override
+  void initState() { super.initState(); _refresh(); }
+
+  @override
+  void didUpdateWidget(covariant ExpenseInsightsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.businessId != widget.businessId) {
+      _grid=null; _mapping={}; _validation=null; _batchId=null;
+      _refresh();
+    }
+  }
+
+  String _newUuid() {
+    final r=Random.secure();
+    final b=List<int>.generate(16,(_)=>r.nextInt(256));
+    b[6]=(b[6]&0x0f)|0x40;
+    b[8]=(b[8]&0x3f)|0x80;
+    final h=b.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();
+    return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';
+  }
+
+  Future<void> _refresh({bool preserveMessage=false}) async {
+    if (widget.businessId.isEmpty) return;
+    setState(() { _loading=true; if (!preserveMessage) _error=null; });
+    try {
+      final dynamic raw;
+      if (widget.insightsLoader != null) {
+        raw=await widget.insightsLoader!();
+      } else {
+        final client=Supabase.instance.client;
+        if (client.auth.currentSession==null) throw StateError('Sign in again.');
+        raw=await client.rpc('get_business_expense_insights',
+          params:{'p_business_id':widget.businessId});
+      }
+      if (raw is! Map || raw['success']!=true ||
+        raw['read_only']!=true || raw['database_writes']!=0 ||
+        raw['currency_totals'] is! List ||
+        raw['categories'] is! List || raw['months'] is! List ||
+        raw['recent_imports'] is! List) {
+        throw const FormatException('Analytics response failed validation.');
+      }
+      if (!mounted) return;
+      setState(()=>_insights=Map<String,dynamic>.from(raw));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _insights=null;
+        _error='We could not show your spending right now. Check your internet and try Refresh.';
+      });
+    } finally { if (mounted) setState(()=>_loading=false); }
+  }
+
+  Future<void> _pick() async {
+    if (_working) return;
+    setState(() { _error=null; _notice=null; });
+    try {
+      ExpenseFile? file;
+      if (widget.fileSelector != null) {
+        file=await widget.fileSelector!();
+      } else {
+        final result=await FilePicker.pickFiles(
+          type:FileType.custom,allowedExtensions:['csv'],
+          withData:true,allowMultiple:false);
+        if (result!=null && result.files.isNotEmpty) {
+          final item=result.files.single;
+          if (item.bytes!=null) file=ExpenseFile(item.name,item.bytes!);
+        }
+      }
+      if (file==null) return;
+      if (file.bytes.isEmpty || file.bytes.length>1024*1024) {
+        throw const FormatException('Choose a nonempty UTF-8 CSV smaller than 1 MB.');
+      }
+      final grid=readExpenseCsv(decodeExpenseCsv(file.bytes));
+      if (!mounted) return;
+      setState(() {
+        _filename=file!.name;
+        _grid=grid;
+        _mapping=autoMapExpenseHeaders(grid.first);
+        _batchId=_newUuid();
+        _validation=null;
+        _notice='File ready. Check the columns, then check your data.';
+      });
+      _validate();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _grid=null;_mapping={};_validation=null;_batchId=null;
+        _error=e is FormatException?e.message:'Unable to open this CSV.';
+      });
+    }
+  }
+
+  void _validate() {
+    final grid=_grid;
+    if (grid==null) return;
+    setState(() {
+      _validation=validateExpenseCsv(grid,_mapping);
+      _error=null;
+      _notice=null;
+    });
+  }
+
+  Future<void> _import() async {
+    final validation=_validation;
+    final batchId=_batchId;
+    final filename=_filename;
+    if (_working || validation==null || !validation.valid ||
+      batchId==null || filename==null) {
+      return;
+    }
+    final confirm=await showDialog<bool>(
+      context:context,
+      builder:(ctx)=>AlertDialog(
+        title:const Text('Add these expenses?'),
+        content:Text(
+          'We will add ${validation.rows.length} expenses to your business. '
+          'Expenses already saved will not be counted twice. '
+          'If any amount does not match, nothing will be added.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),
+            child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),
+            child:const Text('Yes, add expenses')),
+        ],
+      ));
+    if (confirm!=true || !mounted) return;
+    setState(() { _working=true; _error=null;_notice=null; });
+    try {
+      final dynamic result;
+      if(widget.importer != null) {
+        result=await widget.importer!(batchId,filename,validation.rows);
+      } else {
+        final client=Supabase.instance.client;
+        if (client.auth.currentSession==null) throw StateError('Sign in again.');
+        result=await client.rpc('import_business_expenses',params:{
+          'p_business_id':widget.businessId,
+          'p_batch_id':batchId,
+          'p_file_name':filename,
+          'p_rows':validation.rows,
+        });
+      }
+      if (result is! Map || result['success']!=true ||
+          result['batch_id']!=batchId ||
+          result['submitted']!=validation.rows.length ||
+          result['imported'] is! num || result['skipped'] is! num) {
+        throw const FormatException('Import result is uncertain.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _notice='Added ${result['imported']} expenses. '
+          '${result['skipped']} were already saved. Your spending is updated.';
+        _grid=null;_mapping={};_validation=null;_batchId=null;_filename=null;
+      });
+      await _refresh();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error='We could not confirm this upload. Check the saved files and '
+          'totals below before trying again. No expense will be counted twice.';
+      });
+      await _refresh(preserveMessage:true);
+    } finally { if (mounted) setState(()=>_working=false); }
+  }
+
+  static const _fieldNames=<String,String>{
+    'external_id':'Expense ID',
+    'date':'Date',
+    'amount':'Amount',
+    'currency':'Currency',
+    'category':'What was it for?',
+    'vendor':'Paid to (optional)',
+    'description':'Notes (optional)',
+  };
+
+  String _money(Object? amount,String currency) {
+    final n=num.tryParse('$amount');
+    return '$currency ${n?.toStringAsFixed(2) ?? amount}';
+  }
+
+  Widget _preview() {
+    final grid=_grid;
+    if(grid==null) return const SizedBox.shrink();
+    final validation=_validation;
+    return PilotCard(child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        const PilotSectionTitle('2. Check your file',
+          subtitle:'Tell us what each column means. We will check every row.',
+          icon:Icons.tune_rounded),
+        const SizedBox(height:18),
+        PilotNotice('${_filename ?? 'Your file'} · ${grid.length-1} rows. '
+          'Nothing has been saved yet.',icon:Icons.insert_drive_file_outlined),
+        const SizedBox(height:18),
+        LayoutBuilder(builder:(context,constraints){
+          final width=constraints.maxWidth<490
+            ?constraints.maxWidth
+            :(constraints.maxWidth-12)/2;
+          return Wrap(spacing:12,runSpacing:12,children:[
+            for(final field in expenseFields)
+              SizedBox(width:width,child:DropdownButtonFormField<int>(
+                key:ValueKey('map_$field'),
+                value:_mapping[field],
+                isExpanded:true,
+                decoration:InputDecoration(
+                  labelText: '${_fieldNames[field]}'
+                    '${requiredExpenseFields.contains(field)?' *':''}',
+                ),
+                items:[
+                  const DropdownMenuItem<int>(
+                    value:-1,child:Text('I do not have this column')),
+                  for(var i=0;i<grid.first.length;i++)
+                    DropdownMenuItem<int>(value:i,
+                      child:Text(grid.first[i],overflow:TextOverflow.ellipsis)),
+                ],
+                onChanged:_working?null:(value){
+                  setState((){
+                    _mapping[field]=value==-1?null:value;
+                    _validation=null;
+                  });
+                },
+              )),
+          ]);
+        }),
+        const SizedBox(height:16),
+        OutlinedButton.icon(
+          onPressed:_working?null:_validate,
+          icon:const Icon(Icons.fact_check_outlined,size:18),
+          label:const Text('Check my data'),
+        ),
+        if(validation!=null)...[
+          const SizedBox(height:16),
+          PilotNotice(validation.valid
+            ? 'Your ${validation.rows.length} ${validation.rows.length == 1 ? 'row looks' : 'rows look'} good. Ready to add.'
+            : 'Some rows need fixing. Nothing has been added.',
+            isError:!validation.valid,
+            icon:validation.valid?Icons.check_circle_outline:Icons.info_outline),
+          if(validation.errors.isNotEmpty)...[
+            const SizedBox(height:8),
+            for(final error in validation.errors.take(8))
+              Padding(padding:const EdgeInsets.only(top:4),
+                child:Text(error,style:const TextStyle(
+                  fontSize:12.5,color:AppColors.danger))),
+          ],
+          if(validation.valid)...[
+            const SizedBox(height:18),
+            Text('A quick look',style:Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height:8),
+            for(final row in validation.rows.take(3))
+              Padding(
+                padding:const EdgeInsets.only(bottom:7),
+                child:Row(children:[
+                  Container(width:7,height:7,decoration:const BoxDecoration(
+                    color:AppColors.gold,shape:BoxShape.circle)),
+                  const SizedBox(width:9),
+                  Expanded(child:Text('${row['category']} · ${row['date']}',
+                    overflow:TextOverflow.ellipsis)),
+                  Text(_money(row['amount'],row['currency']??''),
+                    style:const TextStyle(fontWeight:FontWeight.w700)),
+                ]),
+              ),
+            if(validation.rows.length>3)
+              Text('And ${validation.rows.length-3} more rows.',
+                style:Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height:14),
+            FilledButton.icon(
+              onPressed:_working?null:_import,
+              icon:const Icon(Icons.arrow_forward_rounded,size:18),
+              label:const Text('Add these expenses'),
+            ),
+          ],
+        ],
+      ],
+    ));
+  }
+
+  Widget _analytics() {
+    final data=_insights;
+    if(data==null) return const SizedBox.shrink();
+    final currencies=data['currency_totals'] as List;
+    final categories=data['categories'] as List;
+    final months=data['months'] as List;
+    final history=data['recent_imports'] as List;
+    final findings=deriveExpenseFindings(data);
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        const SizedBox(height:26),
+        const PilotSectionTitle('Your spending, at a glance',
+          subtitle:'These numbers come from the expenses you added.',
+          icon:Icons.insights_rounded),
+        const SizedBox(height:14),
+        if(currencies.isEmpty)
+          PilotCard(child:Column(children:[
+            const Icon(Icons.stacked_bar_chart_rounded,
+              size:34,color:AppColors.gold),
+            const SizedBox(height:12),
+            Text('No expenses here yet',
+              style:Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height:5),
+            Text('Add a file above to see where your money went.',
+              textAlign:TextAlign.center,
+              style:Theme.of(context).textTheme.bodySmall),
+          ]))
+        else...[
+          LayoutBuilder(builder:(context,constraints){
+            final width=constraints.maxWidth<520
+              ?constraints.maxWidth
+              :(constraints.maxWidth-12)/2;
+            return Wrap(spacing:12,runSpacing:12,children:[
+              for(final item in currencies)
+                SizedBox(width:width,child:PilotMetric(
+                  label:'Total spent · ${item['count']} expenses',
+                  value:_money(item['total'],'${item['currency']}'),
+                  note:'Based on the files you added',
+                  icon:Icons.account_balance_wallet_outlined)),
+            ]);
+          }),
+          const SizedBox(height:8),
+          Text('Different currencies are shown separately. '
+            'This is spending, not profit.',
+            style:Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height:23),
+          PilotCard(background:AppColors.softBlue,child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const PilotSectionTitle('What stands out',
+                subtitle:'Simple things worth a closer look.',
+                icon:Icons.lightbulb_outline_rounded),
+              const SizedBox(height:10),
+              if(findings.isEmpty)
+                const Text('Add more expense records to see useful patterns.')
+              else for(final finding in findings)...[
+                const SizedBox(height:9),
+                Text(finding.heading,style:Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height:4),
+                Text(finding.explanation,style:Theme.of(context).textTheme.bodyMedium),
+              ],
+            ],
+          )),
+          const SizedBox(height:16),
+          PilotCard(child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const PilotSectionTitle('What you spent money on',
+                subtitle:'Your biggest spending categories first.'),
+              const SizedBox(height:12),
+              for(final item in categories.take(25))...[
+                Padding(padding:const EdgeInsets.symmetric(vertical:9),
+                  child:Row(children:[
+                    Expanded(child:Column(
+                      crossAxisAlignment:CrossAxisAlignment.start,
+                      children:[
+                        Text('${item['category']}',
+                          style:const TextStyle(fontWeight:FontWeight.w700)),
+                        Text('${item['count']} expenses · ${item['currency']}',
+                          style:Theme.of(context).textTheme.bodySmall),
+                      ])),
+                    Text(_money(item['total'],'${item['currency']}'),
+                      style:const TextStyle(fontWeight:FontWeight.w700)),
+                  ])),
+                const Divider(),
+              ],
+            ],
+          )),
+          const SizedBox(height:16),
+          PilotCard(child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const PilotSectionTitle('Spending by month',
+                subtitle:'Compare months with complete records.'),
+              const SizedBox(height:12),
+              for(final item in months.take(36))
+                Padding(padding:const EdgeInsets.symmetric(vertical:8),
+                  child:Row(children:[
+                    Expanded(child:Text('${item['month']}',
+                      style:const TextStyle(fontWeight:FontWeight.w600))),
+                    Text(_money(item['total'],'${item['currency']}'),
+                      style:const TextStyle(fontWeight:FontWeight.w700)),
+                  ])),
+            ],
+          )),
+        ],
+        const SizedBox(height:16),
+        PilotCard(child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const PilotSectionTitle('Files you have added',
+              subtitle:'Your recent uploads and their results.'),
+            const SizedBox(height:10),
+            if(history.isEmpty)
+              Text('No files added yet.',
+                style:Theme.of(context).textTheme.bodySmall)
+            else for(final item in history)
+              Padding(padding:const EdgeInsets.symmetric(vertical:8),
+                child:Row(children:[
+                  const Icon(Icons.description_outlined,
+                    color:AppColors.gold,size:19),
+                  const SizedBox(width:10),
+                  Expanded(child:Text('${item['file_name']}',
+                    maxLines:1,overflow:TextOverflow.ellipsis)),
+                  const SizedBox(width:8),
+                  Text('+${item['imported']}',
+                    style:const TextStyle(fontWeight:FontWeight.w700)),
+                ])),
+          ],
+        )),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('Expense Analysis',
+        style:Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height:7),
+      Text('Add your expenses. See where the money goes. '
+        'Find things worth checking.',
+        style:Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height:20),
+      PilotCard(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,
+        children:[
+          const PilotSectionTitle('1. Add your expense file',
+            subtitle:'Choose a CSV file from Excel or your accounting app. '
+              'Up to 100 rows at a time.',
+            icon:Icons.cloud_upload_outlined),
+          const SizedBox(height:16),
+          Wrap(spacing:10,runSpacing:10,children:[
+            FilledButton.icon(
+              onPressed:_working?null:_pick,
+              icon:const Icon(Icons.add_rounded,size:19),
+              label:const Text('Choose a file')),
+            OutlinedButton.icon(
+              onPressed:_working||_loading?null:_refresh,
+              icon:const Icon(Icons.refresh_rounded,size:18),
+              label:const Text('Refresh')),
+          ]),
+        ],
+      )),
+      if(_loading||_working)...[
+        const SizedBox(height:12),
+        const LinearProgressIndicator(minHeight:2),
+      ],
+      if(_error!=null)...[
+        const SizedBox(height:12),
+        PilotNotice(_error!,isError:true),
+      ],
+      if(_notice!=null)...[
+        const SizedBox(height:12),
+        PilotNotice(_notice!),
+      ],
+      if(_grid!=null)...[
+        const SizedBox(height:16),
+        _preview(),
+      ],
+      _analytics(),
+    ]);
+  }
+}

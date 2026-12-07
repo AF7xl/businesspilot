@@ -8,11 +8,14 @@ import '../../core/theme/app_theme.dart';
 import 'transaction_review_flow.dart';
 import 'pending_review_panel.dart';
 import 'review_history_panel.dart';
+import '../expenses/expense_insights_page.dart';
+import '../connections/data_connections_panel.dart';
 
 enum _Section {
   overview,
   connections,
   sales,
+  expenses,
   products,
   analyst,
   reports,
@@ -462,7 +465,7 @@ class _HomePageState extends State<HomePage> {
         content: Row(children: [
           CircularProgressIndicator(),
           SizedBox(width: 16),
-          Expanded(child: Text('Loading transaction details…')),
+          Expanded(child: Text('Checking these sales…')),
         ]),
       ),
     );
@@ -517,7 +520,7 @@ class _HomePageState extends State<HomePage> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Compare possible matching sales'),
+        title: const Text('Do these sales match?'),
         content: SizedBox(
           width: 690,
           child: SingleChildScrollView(
@@ -525,8 +528,7 @@ class _HomePageState extends State<HomePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Matching details are clues, not proof that the '
-                    'two records are the same sale.'),
+                const Text('These two records look alike. They may still be different sales.'),
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,
@@ -548,8 +550,7 @@ class _HomePageState extends State<HomePage> {
                 Text('Same sale type: '
                     '${comparison['same_type'] == true ? 'Yes' : 'No'}'),
                 const SizedBox(height: 14),
-                const Text('No transaction has been approved, excluded, '
-                    'merged or removed by this comparison.'),
+                const Text('Nothing has changed. You can choose what to do next.'),
               ],
             ),
           ),
@@ -560,18 +561,18 @@ class _HomePageState extends State<HomePage> {
               Navigator.of(dialogContext).pop();
               _reviewDuplicateTransaction(first);
             },
-            child: const Text('Review A'),
+            child: const Text('Check first sale'),
           ),
           TextButton(
             onPressed: _reviewingTransaction ? null : () {
               Navigator.of(dialogContext).pop();
               _reviewDuplicateTransaction(second);
             },
-            child: const Text('Review B'),
+            child: const Text('Check second sale'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close comparison'),
+            child: const Text('Close'),
           ),
         ],
       ),
@@ -675,9 +676,7 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Possible duplicate sales from different data sources, '
-                'based on matching date, amount, currency and sale type. '
-                'These are not confirmed duplicates.',
+            'Two files might include the same sale. Check before counting it twice.',
             style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
@@ -688,8 +687,7 @@ class _HomePageState extends State<HomePage> {
                 style: const TextStyle(color: Colors.redAccent))
           else if (_duplicateCandidates.isEmpty)
               const Text(
-                'No possible duplicates found in the last 30 days using '
-                    'this basic rule. This does not mean all your data is error-free.',
+                'Nothing looks repeated in the last 30 days. Some problems may still need checking.',
                 style: TextStyle(fontSize: 13, color: AppColors.muted),
               )
             else ...[
@@ -722,7 +720,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Possible matching transactions · '
+                          'These sales might match · '
                               '${_analyticsMoney(row['total_amount'] as num, row['currency'] as String)}',
                           style: const TextStyle(fontSize: 14,
                               fontWeight: FontWeight.w700, color: AppColors.navy),
@@ -735,15 +733,14 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Two unreviewed records may refer to the same transaction. '
-                              'Check both sources before deciding.',
+                          'Check the two records. Are they about the same sale?',
                           style: TextStyle(fontSize: 12, color: AppColors.muted),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: () => _compareDuplicatePair(row),
                           icon: const Icon(Icons.compare_arrows, size: 17),
-                          label: const Text('Compare transactions'),
+                          label: const Text('Compare sales'),
                         ),
                       ],
                     ),
@@ -758,7 +755,7 @@ class _HomePageState extends State<HomePage> {
               ],
           const SizedBox(height: 10),
           const Text(
-            'No records have been automatically changed, combined or removed.',
+            'We have not changed any of these records.',
             style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ],
@@ -775,7 +772,7 @@ class _HomePageState extends State<HomePage> {
           spacing: 12,
           runSpacing: 10,
           children: [
-            const Text('Verified sales · Last 30 days',
+            const Text('Your sales · Last 30 days',
                 style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -838,11 +835,11 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Daily approved net sales',
+          const Text('Sales each day',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
                   color: AppColors.navy)),
           const SizedBox(height: 5),
-          const Text('Tap a date to inspect its totals. No data-source completeness is implied.',
+          const Text('Tap a day to see its sales. Make sure your data is up to date.',
               style: TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 16),
           SingleChildScrollView(
@@ -914,7 +911,7 @@ class _HomePageState extends State<HomePage> {
               'Pending ${active['pending_review_count']!.toInt()}',
               style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 8),
-          const Text('Only dates with recorded transactions appear. Missing dates are not assumed to be zero.',
+          const Text('We only show days with saved records. Other days may need updating.',
               style: TextStyle(fontSize: 11, color: AppColors.muted)),
         ],
       ),
@@ -952,20 +949,20 @@ class _HomePageState extends State<HomePage> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _analyticsMetric('Approved net sales',
+                _analyticsMetric('Sales after refunds',
                     _analyticsMoney(net, currency),
-                    'Approved, non-cancelled sales less refunds',
+                    'Sales you counted, minus refunds',
                     Icons.payments_outlined),
-                _analyticsMetric('Gross approved sales',
+                _analyticsMetric('Sales before refunds',
                     _analyticsMoney(gross, currency),
                     '$approvedCount approved sale(s)',
                     Icons.shopping_bag_outlined),
-                _analyticsMetric('Approved refunds',
+                _analyticsMetric('Refunds',
                     _analyticsMoney(refunds, currency),
                     '${sum('approved_refunds_count').toInt()} refund(s)',
                     Icons.assignment_return_outlined),
-                _analyticsMetric('Pending review', '$pending',
-                    'Not counted as approved revenue',
+                _analyticsMetric('Waiting for your check', '$pending',
+                    'Not included in sales yet',
                     Icons.rule_outlined),
               ],
             ),
@@ -1064,7 +1061,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted || requestNumber != _productsRequestNumber) return;
       setState(() {
         _productsError =
-        'Unable to load products. Check your session and database permissions, then retry.';
+        'We could not load your products. Check your connection and try again.';
       });
     } finally {
       if (mounted && requestNumber == _productsRequestNumber) {
@@ -2176,7 +2173,7 @@ class _HomePageState extends State<HomePage> {
           body: Row(
             children: [
               if (desktop)
-                SizedBox(width: 264, child: _sidebar(isDrawer: false)),
+                SizedBox(width: 252, child: _sidebar(isDrawer: false)),
               Expanded(
                 child: Column(
                   children: [
@@ -2184,12 +2181,12 @@ class _HomePageState extends State<HomePage> {
                     Expanded(
                       child: SingleChildScrollView(
                         padding: EdgeInsets.symmetric(
-                          horizontal: desktop ? 32 : 18,
-                          vertical: desktop ? 30 : 22,
+                          horizontal: desktop ? 26 : 16,
+                          vertical: desktop ? 25 : 18,
                         ),
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1260),
+                            constraints: const BoxConstraints(maxWidth: 1120),
                             child: _sectionBody(),
                           ),
                         ),
@@ -2207,7 +2204,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _sidebar({required bool isDrawer}) {
     return Container(
-      color: Colors.white,
+      color: const Color(0xFFFDFEFB),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2269,7 +2266,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         Text(
-                          'Workspace · $_currency',
+                          'Your business · $_currency',
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,
@@ -2308,13 +2305,19 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.connections,
                   Icons.cable_outlined,
-                  'Data connections',
+                  'Data Connections',
                   isDrawer,
                 ),
                 _navTile(
                   _Section.sales,
                   Icons.show_chart_rounded,
-                  'Sales analytics',
+                  'Sales Analytics',
+                  isDrawer,
+                ),
+                _navTile(
+                  _Section.expenses,
+                  Icons.receipt_long_outlined,
+                  'Expense Analysis',
                   isDrawer,
                 ),
                 _navTile(
@@ -2326,7 +2329,7 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.analyst,
                   Icons.auto_awesome_outlined,
-                  'AI analyst',
+                  'Ask BusinessPilot',
                   isDrawer,
                 ),
                 _navTile(
@@ -2350,7 +2353,7 @@ class _HomePageState extends State<HomePage> {
                 _navTile(
                   _Section.settings,
                   Icons.settings_outlined,
-                  'Business settings',
+                  'Settings',
                   isDrawer,
                 ),
               ],
@@ -2376,15 +2379,15 @@ class _HomePageState extends State<HomePage> {
   Widget _navTile(_Section section, IconData icon, String text, bool isDrawer) {
     final active = _selected == section;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Material(
         color: active ? AppColors.softBlue : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         child: ListTile(
           dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 15),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
           ),
           leading: Icon(
             icon,
@@ -2394,7 +2397,7 @@ class _HomePageState extends State<HomePage> {
           title: Text(
             text,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               color: active ? AppColors.blue : AppColors.navy,
             ),
@@ -2457,17 +2460,19 @@ class _HomePageState extends State<HomePage> {
       case _Section.overview:
         return 'Overview';
       case _Section.connections:
-        return 'Data connections';
+        return 'Data Connections';
       case _Section.sales:
-        return 'Sales analytics';
+        return 'Sales Analytics';
+      case _Section.expenses:
+        return 'Expense Analysis';
       case _Section.products:
         return 'Products';
       case _Section.analyst:
-        return 'AI analyst';
+        return 'Ask BusinessPilot';
       case _Section.reports:
         return 'Reports';
       case _Section.settings:
-        return 'Business settings';
+        return 'Settings';
     }
   }
 
@@ -3218,9 +3223,47 @@ class _HomePageState extends State<HomePage> {
         ],
         const SizedBox(height: 16),
         const Text(
-          'Financial approval remains disabled until authorization, '
-              'tenant-isolation, audit, and concurrency tests are complete.',
+          'Check each record before deciding. Only approved sales count toward your reports.',
           style: TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
+      ],
+    );
+  }
+
+  /// Customer-first landing page. Keep legacy connection diagnostics
+  /// available for administrators without showing them by default.
+  Widget _dataHub() {
+    return DataConnectionsPanel(
+      businessId: widget.business['id'] as String,
+      onExpenseImport: () => _navigate(_Section.expenses),
+      advancedTools: _connections(),
+    );
+  }
+
+  Widget _salesHome() {
+    return Column(
+      crossAxisAlignment:CrossAxisAlignment.start,
+      children:[
+        Text('Sales Analytics',
+          style:Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height:7),
+        Text('See sales that have been checked and added to your reports.',
+          style:Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height:19),
+        _analyticsSummaryPanel(),
+        const SizedBox(height:18),
+        Container(
+          decoration:_cardDecoration(),
+          child:ExpansionTile(
+            leading:const Icon(Icons.manage_search_outlined,
+              color:AppColors.blue),
+            title:const Text('Advanced sales checks'),
+            subtitle:const Text('Extra tools for testing and checking data.'),
+            children:[Padding(
+              padding:const EdgeInsets.all(16),
+              child:_reconciliationPreviewPanel(),
+            )],
+          ),
         ),
       ],
     );
@@ -3231,24 +3274,26 @@ class _HomePageState extends State<HomePage> {
       case _Section.overview:
         return _overview();
       case _Section.connections:
-        return _connections();
+        return _dataHub();
       case _Section.sales:
-        return _reconciliationPreviewPanel();
+        return _salesHome();
+      case _Section.expenses:
+        return ExpenseInsightsPage(businessId:widget.business['id'] as String);
       case _Section.products:
         return _productsSection();
       case _Section.analyst:
         return _emptySection(
           'AI business analyst',
-          'Ask questions supported by your actual business data',
+          'Ask simple questions about your business',
           Icons.auto_awesome_outlined,
-          'The AI analyst will be enabled after secure server-side analytics and AI tools are implemented.',
+          'This feature is coming soon. For now, explore your spending and sales insights.',
         );
       case _Section.reports:
         return _emptySection(
           'Reports',
-          'Turn your business activity into useful reports',
+          'See the story behind your business numbers',
           Icons.description_outlined,
-          'Report generation will be available after business data is connected.',
+          'Beautiful, shareable reports are coming soon.',
         );
       case _Section.settings:
         return _settings();
@@ -3262,7 +3307,7 @@ class _HomePageState extends State<HomePage> {
         _eyebrow('BUSINESS OVERVIEW'),
         const SizedBox(height: 9),
         Text(
-          'Good to see you,',
+          'Business Overview',
           style: TextStyle(color: AppColors.muted, fontSize: 17),
         ),
         const SizedBox(height: 3),
@@ -3276,7 +3321,7 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Verified financial activity from your connected data sources. Pending transactions remain excluded until reviewed.',
+          'See how your business is doing. Discover what needs your attention.',
           style: TextStyle(fontSize: 14, color: AppColors.muted),
         ),
         const SizedBox(height: 26),
@@ -3305,7 +3350,7 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0D2A65), Color(0xFF2258CC)],
+          colors: [Color(0xFF153936), Color(0xFF28645B)],
         ),
         borderRadius: BorderRadius.circular(18),
       ),
@@ -3315,7 +3360,7 @@ class _HomePageState extends State<HomePage> {
           final button = ElevatedButton.icon(
             onPressed: () => _navigate(_Section.connections),
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-            label: const Text('Explore connections'),
+            label: const Text('Add your data'),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.white,
               foregroundColor: AppColors.blue,
@@ -3326,7 +3371,7 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'GET STARTED',
+                'YOUR NEXT STEP',
                 style: TextStyle(
                   color: Color(0xFFBED6FF),
                   fontSize: 11,
@@ -3336,7 +3381,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 8),
               Text(
-                _dailyAnalytics.isNotEmpty ? 'Review your data connections' : 'Connect your first data source',
+                _dailyAnalytics.isNotEmpty ? 'Your data is ready to explore' : 'Start with your business data',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 21,
@@ -3345,7 +3390,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 7),
               Text(
-                _dailyAnalytics.isNotEmpty ? 'Review your sources and import more data when ready.' : 'Your dashboard stays empty until verified business data is available.',
+                _dailyAnalytics.isNotEmpty ? 'You can add more files whenever you need.' : 'Add a file to discover how your business is doing.',
                 style: TextStyle(color: Color(0xFFE0EAFF), fontSize: 13),
               ),
             ],
@@ -6352,7 +6397,7 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Your saved business details (read-only for now).',
+          'These are the details we use for your reports.',
           style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 23),
@@ -6421,6 +6466,7 @@ class _HomePageState extends State<HomePage> {
   BoxDecoration _cardDecoration() => BoxDecoration(
     color: Colors.white,
     border: Border.all(color: AppColors.border),
-    borderRadius: BorderRadius.circular(17),
+    borderRadius: BorderRadius.circular(20),
+    boxShadow: const [BoxShadow(color: Color(0x07162B2E), blurRadius: 20, offset: Offset(0, 6))],
   );
 }

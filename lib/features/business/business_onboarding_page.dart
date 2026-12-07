@@ -75,9 +75,9 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
       });
       if (mounted) widget.onCreated();
     } on PostgrestException catch (error) {
-      if (mounted) setState(() => _error = 'Unable to save your business: ${error.message}');
+      if (mounted) setState(() => _error = 'We could not save your business details: ${error.message}');
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not save your business. Check your connection and try again.');
+      if (mounted) setState(() => _error = 'We could not save. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -158,16 +158,16 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                         ],
                       ),
                       const SizedBox(height: 36),
-                      const Text('LET\'S GET YOU SET UP', style: TextStyle(color: AppColors.blue, letterSpacing: 1.3, fontSize: 12, fontWeight: FontWeight.w800)),
+                      const Text('FIRST, A FEW DETAILS', style: TextStyle(color: AppColors.blue, letterSpacing: 1.3, fontSize: 12, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
-                      Text('Create your business workspace', style: TextStyle(
+                      Text('Tell us about your business', style: TextStyle(
                         color: AppColors.navy,
                         fontSize: narrow ? 27 : 34,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.7,
                       )),
                       const SizedBox(height: 10),
-                      const Text('Tell us a little about your business. You can connect a POS system once your workspace is ready.',
+                      const Text('This helps us show the right numbers and insights for you. You can add your data after this step.',
                         style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.5)),
                       const SizedBox(height: 27),
                       Container(
@@ -186,10 +186,10 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                               const Row(children: [
                                 Icon(Icons.storefront_outlined, color: AppColors.blue),
                                 SizedBox(width: 10),
-                                Expanded(child: Text('Business details', style: TextStyle(color: AppColors.navy, fontSize: 19, fontWeight: FontWeight.w800))),
+                                Expanded(child: Text('Your business', style: TextStyle(color: AppColors.navy, fontSize: 19, fontWeight: FontWeight.w800))),
                               ]),
                               const SizedBox(height: 7),
-                              const Text('We\'ll use these details to personalize your workspace.', style: TextStyle(color: AppColors.muted)),
+                              const Text('You can change these details later.', style: TextStyle(color: AppColors.muted)),
                               const SizedBox(height: 28),
                               const Text('Business name', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                               const SizedBox(height: 9),
@@ -205,7 +205,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                                 },
                               ),
                               const SizedBox(height: 22),
-                              _dropdown(title: 'Business industry', value: _industry, options: _industries,
+                              _dropdown(title: 'What kind of business?', value: _industry, options: _industries,
                                 onChanged: (v) => _industry = v),
                               const SizedBox(height: 22),
                               if (narrow) ...[
@@ -222,7 +222,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                                   options: _countries, onChanged: (v) => _country = v)),
                               ]),
                               const SizedBox(height: 22),
-                              _dropdown(title: 'Business time zone', value: _timezone, options: _timezones,
+                              _dropdown(title: 'Your local time', value: _timezone, options: _timezones,
                                 onChanged: (v) => _timezone = v),
                               if (_error != null) ...[
                                 const SizedBox(height: 22),
@@ -238,7 +238,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                                 icon: _saving
                                   ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                   : const Icon(Icons.arrow_forward_rounded),
-                                label: Text(_saving ? 'Creating workspace...' : 'Create business workspace'),
+                                label: Text(_saving ? 'Setting things up...' : 'Go to my dashboard'),
                               ),
                             ],
                           ),
@@ -248,7 +248,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                       const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Icon(Icons.lock_outline, color: AppColors.muted, size: 16),
                         SizedBox(width: 7),
-                        Flexible(child: Text('Your business records will be protected with account-based access rules.',
+                        Flexible(child: Text('Only people you allow can see your business data.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12), textAlign: TextAlign.center)),
                       ]),
                     ],
