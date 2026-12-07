@@ -36,7 +36,9 @@ String _normalizeVatDate(String input){
     final parts=s.split('/');
     final parsed=DateTime.tryParse('${parts[2]}-${parts[1]}-${parts[0]}');
     if(parsed!=null&&parsed.day==int.parse(parts[0])&&
-       parsed.month==int.parse(parts[1]))date=parsed;
+       parsed.month==int.parse(parts[1])) {
+      date=parsed;
+    }
   }else if(RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)){
     final parsed=DateTime.tryParse(s);
     if(parsed!=null &&
