@@ -42,6 +42,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
   String? _sheet;
   List<Map<String,dynamic>> _saved=[];
   List<Map<String,dynamic>> _reviews=[];
+  bool _reviewUnavailable=false;
   bool _loading=false, _saving=false;
   String? _error,_notice;
   DatasetKind? _confirmedKind;
@@ -55,6 +56,7 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
     super.didUpdateWidget(old);
     if(old.businessId!=widget.businessId){
       _file=null;_sheet=null;_saved=[];_reviews=[];
+      _reviewUnavailable=false;
       _confirmedKind=null;_roles.clear();
       _decimalConvention=DecimalConvention.dot;
       _refresh();
@@ -152,28 +154,38 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
         datasets.add(item);
       }
       final reviewed=<Map<String,dynamic>>[];
+      var reviewUnavailable=false;
       if(widget.list==null || widget.reviewList!=null){
-        final rawReviews=await (widget.reviewList??_reviewListNative)();
-        if(rawReviews['success']!=true || rawReviews['read_only']!=true ||
-           rawReviews['database_writes']!=0 || rawReviews['reviews'] is! List){
-          throw const FormatException('Invalid reviewed data list');
-        }
-        for(final value in rawReviews['reviews'] as List){
-          if(value is! Map)throw const FormatException('Invalid reviewed data');
-          final item=Map<String,dynamic>.from(value);
-          if(item['id'] is! String || item['dataset_kind'] is! String ||
-             item['accepted_rows'] is! int || item['quarantined_rows'] is! int ||
-             item['file_name'] is! String){
-            throw const FormatException('Invalid reviewed data fields');
+        try{
+          final rawReviews=await (widget.reviewList??_reviewListNative)();
+          if(rawReviews['success']!=true || rawReviews['read_only']!=true ||
+             rawReviews['database_writes']!=0 || rawReviews['reviews'] is! List){
+            throw const FormatException('Invalid reviewed data list');
           }
-          reviewed.add(item);
+          for(final value in rawReviews['reviews'] as List){
+            if(value is! Map)throw const FormatException('Invalid reviewed data');
+            final item=Map<String,dynamic>.from(value);
+            if(item['id'] is! String || item['dataset_kind'] is! String ||
+               item['accepted_rows'] is! int || item['quarantined_rows'] is! int ||
+               item['file_name'] is! String){
+              throw const FormatException('Invalid reviewed data fields');
+            }
+            reviewed.add(item);
+          }
+        }catch(_){
+          // The review RPC may not exist in an older environment.
+          // Never hide previously saved original files as a result.
+          reviewUnavailable=true;
         }
       }
-      if(mounted)setState((){_saved=datasets;_reviews=reviewed;});
+      if(mounted)setState((){
+        _saved=datasets;_reviews=reviewed;
+        _reviewUnavailable=reviewUnavailable;
+      });
     }catch(_){
       if(mounted){
         setState((){
-          _saved=[];_reviews=[];
+          _saved=[];_reviews=[];_reviewUnavailable=false;
           _error='We could not load your saved files. Try Refresh.';
         });
       }
@@ -662,6 +674,12 @@ class _GeneralDataPageState extends State<GeneralDataPage> {
       ],
       if(_notice!=null)...[
         const SizedBox(height:10),PilotNotice(_notice!),
+      ],
+      if(_reviewUnavailable)...[
+        const SizedBox(height:10),
+        const PilotNotice(
+          'Original uploaded files are still available, but cleaned '
+          'review history is not available in this environment.'),
       ],
       if(_file!=null)...[
         const SizedBox(height:14),_preview(),
