@@ -418,29 +418,6 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               ?'All ${_vatPreview!.rows.length} VAT rows match their totals.'
               :'Some VAT rows need checking. Nothing was saved.',
               isError:!_vatPreview!.valid),
-            if(_vatPreview!.errors.isNotEmpty)
-              ExpansionTile(
-                key:ValueKey('vat_validation_errors_${_selectedSheet ?? 'sheet'}'),
-                initiallyExpanded:true,
-                tilePadding:EdgeInsets.zero,
-                title:Text('${_vatPreview!.errors.length} item(s) need review',
-                  style:Theme.of(context).textTheme.titleMedium),
-                subtitle:const Text('Open to see the affected rows'),
-                children:[
-                  for(final e in _vatPreview!.errors.take(20))
-                    Padding(
-                      padding:const EdgeInsets.only(bottom:8),
-                      child:Row(crossAxisAlignment:CrossAxisAlignment.start,
-                        children:[
-                          const Icon(Icons.info_outline_rounded,
-                            color:AppColors.danger,size:16),
-                          const SizedBox(width:8),
-                          Expanded(child:Text(e,
-                            style:Theme.of(context).textTheme.bodySmall)),
-                        ]),
-                    ),
-                ],
-              ),
             if(_vatPreview!.dateSuggestions.length>1)
               Padding(padding:const EdgeInsets.only(top:10),
                 child:OutlinedButton.icon(
@@ -470,7 +447,30 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                   label:Text('Review all ${_vatPreview!.dateSuggestions.length} '
                     'suggested dates'),
                 )),
-            for(final suggestion in _vatPreview!.dateSuggestions.entries)
+            if(_vatPreview!.errors.isNotEmpty)
+              ExpansionTile(
+                key:ValueKey('vat_validation_errors_${_selectedSheet ?? 'sheet'}'),
+                initiallyExpanded:true,
+                tilePadding:EdgeInsets.zero,
+                title:Text('${_vatPreview!.errors.length} item(s) need review',
+                  style:Theme.of(context).textTheme.titleMedium),
+                subtitle:const Text('Open to see the affected rows'),
+                children:[
+                  for(final e in _vatPreview!.errors.take(20))
+                    Padding(
+                      padding:const EdgeInsets.only(bottom:8),
+                      child:Row(crossAxisAlignment:CrossAxisAlignment.start,
+                        children:[
+                          const Icon(Icons.info_outline_rounded,
+                            color:AppColors.danger,size:16),
+                          const SizedBox(width:8),
+                          Expanded(child:Text(e,
+                            style:Theme.of(context).textTheme.bodySmall)),
+                        ]),
+                    ),
+                ],
+              ),
+            for(final suggestion in _vatPreview!.dateSuggestions.entries.take(5))
               Padding(padding:const EdgeInsets.only(top:8),
                 child:OutlinedButton.icon(
                   onPressed:_working?null:(){
@@ -480,6 +480,12 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                   icon:const Icon(Icons.event_available_outlined,size:17),
                   label:Text('Use ${suggestion.value} for row ${suggestion.key}'),
                 )),
+            if(_vatPreview!.dateSuggestions.length>5)
+              Padding(padding:const EdgeInsets.only(top:8,bottom:8),
+                child:Text('Showing 5 individual date suggestions. '
+                  'Use Review all above to confirm the rest together '
+                  'after checking the original worksheet.',
+                  style:Theme.of(context).textTheme.bodySmall)),
             if(_vatPreview!.valid)...[
               const SizedBox(height:12),
               Text('Before VAT: ${_vatPreview!.netTotal.toStringAsFixed(2)} '
