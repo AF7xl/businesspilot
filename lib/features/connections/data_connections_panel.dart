@@ -237,20 +237,25 @@ class _DataConnectionsPanelState extends State<DataConnectionsPanel> {
       const SizedBox(height:12),
       const Text('Where do you usually record sales or expenses?'),
       const SizedBox(height:8),
-      RadioGroup<String>(
-        groupValue:_softwareType,
-        onChanged:(value){if(value!=null){setState(()=>_softwareType=value);}},
-        child:Column(children:[
-          const RadioListTile<String>(
-            title:Text('A billing or POS app'),
-            value:'pos',dense:true,contentPadding:EdgeInsets.zero),
-          const RadioListTile<String>(
-            title:Text('Excel or files'),
-            value:'files',dense:true,contentPadding:EdgeInsets.zero),
-          const RadioListTile<String>(
-            title:Text('I am not sure'),
-            value:'not_sure',dense:true,contentPadding:EdgeInsets.zero),
-        ]),
+      Wrap(
+        spacing:8,
+        runSpacing:8,
+        children:[
+          for(final option in const [
+            ('pos','A billing or POS app'),
+            ('files','Excel or files'),
+            ('not_sure','I am not sure'),
+          ])
+            ChoiceChip(
+              label:Text(option.$2),
+              selected:_softwareType==option.$1,
+              onSelected:(selected) {
+                if(selected) {
+                  setState(()=>_softwareType=option.$1);
+                }
+              },
+            ),
+        ],
       ),
       if(_softwareType=='pos')...[
         const SizedBox(height:8),
