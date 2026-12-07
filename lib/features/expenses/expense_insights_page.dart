@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'expense_csv.dart';
+import 'expense_findings.dart';
 
 class ExpenseFile {
   const ExpenseFile(this.name,this.bytes);
@@ -294,6 +295,15 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             _insightCard('${item['currency']} · ${item['count']} expenses',
               '${item['total']} ${item['currency']}'),
         ]),
+        const SizedBox(height:14),
+        Text('What your expense data suggests',
+          style:Theme.of(context).textTheme.titleLarge),
+        for(final finding in deriveExpenseFindings(data))
+          Card(child:ListTile(
+            leading:const Icon(Icons.lightbulb_outline),
+            title:Text(finding.heading),
+            subtitle:Text(finding.explanation),
+          )),
         const SizedBox(height:14),
         Text('Cost by category',style:Theme.of(context).textTheme.titleLarge),
         for(final item in categories.take(25))
