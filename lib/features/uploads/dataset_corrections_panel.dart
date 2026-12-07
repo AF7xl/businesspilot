@@ -138,8 +138,10 @@ class _DatasetCorrectionsPanelState extends State<DatasetCorrectionsPanel> {
       await _load();
       widget.onReviewChanged?.call();
     }catch(_){
-      if(mounted)setState(()=>_error='Corrections were not confirmed. '
-        'Review saved versions before retrying.');
+      if(mounted){
+        setState(()=>_error='Corrections were not confirmed. '
+          'Review saved versions before retrying.');
+      }
     }finally{
       if(mounted)setState(()=>_saving=false);
     }
