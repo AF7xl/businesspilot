@@ -241,7 +241,7 @@ class _HomePageState extends State<HomePage> {
                   Text(_name,maxLines:1,overflow:TextOverflow.ellipsis,
                     style:const TextStyle(fontWeight:FontWeight.w700,
                       color:AppColors.navy,fontSize:13.5)),
-                  Text('Business workspace · @_currency',
+                  Text('Business workspace · $_currency',
                     style:const TextStyle(color:AppColors.muted,fontSize:11)),
                 ],
               )),
