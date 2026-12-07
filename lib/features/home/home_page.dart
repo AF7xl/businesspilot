@@ -1,3 +1,5 @@
+export 'premium_home_page.dart' show HomePage;
+
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -22,16 +24,16 @@ enum _Section {
   settings,
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.business});
+class LegacyHomePage extends StatefulWidget {
+  const LegacyHomePage({super.key, required this.business});
 
   final Map<String, dynamic> business;
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<LegacyHomePage> createState() => _LegacyHomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _LegacyHomePageState extends State<LegacyHomePage> {
   _Section _selected = _Section.overview;
   // 038E: owner-authorized, read-only analytics RPC.
   bool _loadingAnalytics = false;
