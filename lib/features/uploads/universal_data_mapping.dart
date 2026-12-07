@@ -51,7 +51,7 @@ MappingReview reviewMappedRows(List<String> headers, List<List<String>> rows,
       final role = roles[columnIndex];
       if (proposed.isNotEmpty &&
           (role == DataRole.money || role == DataRole.quantity)) {
-        final normalizedNumber = _canonicalDecimal(proposed, convention);
+        final normalizedNumber = normalizeDecimalForReview(proposed, convention);
         if (normalizedNumber == null) {
           issues.add(MappingReviewIssue(rowIndex + 2, headers[columnIndex],
               'Invalid or ambiguous number for the selected format',
@@ -71,7 +71,9 @@ MappingReview reviewMappedRows(List<String> headers, List<List<String>> rows,
       List.unmodifiable(issues), changes);
 }
 
-String? _canonicalDecimal(String input, DecimalConvention convention) {
+/// Normalize explicit decimal conventions without rounding meaningful precision.
+/// Returns null for ambiguous values or precision not explained by Excel noise.
+String? normalizeDecimalForReview(String input, DecimalConvention convention) {
   // Original values are never changed. Long decimal tails are normalized only
   // if the exact decimal is within 0.0000000001 of a four-decimal value.
   // BigInt avoids introducing another floating-point rounding error.
