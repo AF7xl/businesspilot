@@ -143,7 +143,9 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final batchId=_batchId;
     final filename=_filename;
     if (_working || validation==null || !validation.valid ||
-      batchId==null || filename==null) return;
+      batchId==null || filename==null) {
+      return;
+    }
     final confirm=await showDialog<bool>(
       context:context,
       builder:(ctx)=>AlertDialog(
