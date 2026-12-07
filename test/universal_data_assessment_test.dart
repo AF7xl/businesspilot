@@ -57,6 +57,16 @@ void main() {
       throwsFormatException);
   });
 
+  test('VAT headings are classified as monetary columns', () {
+    final assessed=assessDataset(
+      ['DATE','EXPENSE','WHERE','INV AMT','VAT','TOT AMOUNT'],
+      [['2026-02-10T00:18:48.000','Petrol','Station','100','5','105']],
+    );
+    expect(assessed.columns[3].role,DataRole.money);
+    expect(assessed.columns[4].role,DataRole.money);
+    expect(assessed.columns[5].role,DataRole.money);
+  });
+
   test('empty dataset never produces a financial figure', () {
     final a = assessDataset(['Sale ID', 'Sale Date', 'Amount'], []);
     expect(a.rowCount, 0);
