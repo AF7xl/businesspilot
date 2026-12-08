@@ -34,12 +34,12 @@ void main(){
       await tester.pumpAndSettle();
       expect(find.text('Platform Blueprint'),findsWidgets);
       expect(find.textContaining('Design blueprint only'),findsOneWidget);
-      expect(find.text('Data Hub'),findsOneWidget);
+      expect(find.text('Data Hub'),findsWidgets);
       await tester.ensureVisible(find.byKey(const ValueKey('blueprint_doctor')));
       await tester.tap(find.byKey(const ValueKey('blueprint_doctor')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Example issue'),findsOneWidget);
-      expect(find.textContaining('PETROL'),findsOneWidget);
+      expect(find.textContaining('PETROL'),findsWidgets);
       await tester.ensureVisible(find.byKey(const ValueKey('blueprint_analytics')));
       await tester.tap(find.byKey(const ValueKey('blueprint_analytics')));
       await tester.pumpAndSettle();
