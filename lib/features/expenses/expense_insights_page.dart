@@ -751,6 +751,25 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if(grid==null) return const SizedBox.shrink();
     final validation=_validation;
     final workbook=_parsedUpload;
+    final matchingSheets=workbook?.sheets.where(
+      (candidate)=>candidate.name==_selectedSheet).toList();
+    final chosen=matchingSheets!=null&&matchingSheets.isNotEmpty
+      ?matchingSheets.first:null;
+    final dateIndex=grid.first.indexWhere(
+      (v)=>v.trim().toUpperCase()=='DATE');
+    var dateColumn='';
+    if(dateIndex>=0){
+      var col=dateIndex+1;
+      while(col>0){
+        col--;
+        dateColumn=String.fromCharCode(65+col%26)+dateColumn;
+        col=col~/26;
+      }
+    }
+    final originalDateEvidence=dateColumn.isEmpty?[]:
+      (chosen?.dateEvidence.entries.where((item)=>
+        RegExp('^$dateColumn[0-9]+').hasMatch(item.key))
+        .take(4).toList()??[]);
     return PilotCard(child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,
       children:[
@@ -819,6 +838,17 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             const Text('Excel date formats can vary. Confirm which '
               'reporting period this worksheet represents. Dates are '
               'never swapped automatically.'),
+            if(originalDateEvidence.isNotEmpty)...[
+              const SizedBox(height:8),
+              const Text('Original Excel date-cell evidence'),
+              const Text('These are source values and number formats, '
+                'not proof of the intended transaction date.'),
+              for(final item in originalDateEvidence)
+                Padding(padding:const EdgeInsets.only(top:4),
+                  child:Text('${item.key}: raw "${item.value.rawValue}"'
+                    ' · format "${item.value.numberFormat}"',
+                    style:Theme.of(context).textTheme.bodySmall)),
+            ],
             const SizedBox(height:8),
             DropdownButtonFormField<VatPeriodKind>(
               key:const ValueKey('vat_period_kind'),
