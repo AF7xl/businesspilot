@@ -1,0 +1,54 @@
+{
+  "contract_version": "1.0",
+  "business_id": "11111111-1111-4111-8111-111111111111",
+  "source_id": "22222222-2222-4222-8222-222222222222",
+  "upload_id": "33333333-3333-4333-8333-333333333333",
+  "dataset_id": "44444444-4444-4444-8444-444444444444",
+  "version_id": "55555555-5555-4555-8555-555555555555",
+  "job_id": "66666666-6666-4666-8666-666666666666",
+  "attempt": 1,
+  "batch_index": 0,
+  "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ruleset_version": "example-1",
+  "rows": [
+    {
+      "row_id": "77777777-7777-4777-8777-777777777777",
+      "source_record": 12,
+      "cells": [
+        {
+          "column_id": "date",
+          "raw": "02/10/2026",
+          "proposed": null,
+          "kind": "date"
+        },
+        {
+          "column_id": "category",
+          "raw": "PETROL",
+          "proposed": "Petrol",
+          "kind": "text"
+        },
+        {
+          "column_id": "amount",
+          "raw": "105.00",
+          "proposed": "105.00",
+          "kind": "decimal"
+        },
+        {
+          "column_id": "currency",
+          "raw": "AED",
+          "proposed": "AED",
+          "kind": "currency"
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "row_id": "77777777-7777-4777-8777-777777777777",
+      "column_id": "date",
+      "code": "ambiguous_date",
+      "severity": "blocking",
+      "message": "Date convention requires source review."
+    }
+  ]
+}
