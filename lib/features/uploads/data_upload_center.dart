@@ -15,19 +15,47 @@ class DataUploadCenter extends StatefulWidget {
 
 class _DataUploadCenterState extends State<DataUploadCenter> {
   String _type='expenses';
+  bool _showLegacyTools=false;
 
   @override
   void didUpdateWidget(covariant DataUploadCenter oldWidget){
     super.didUpdateWidget(oldWidget);
-    if(oldWidget.businessId!=widget.businessId)_type='expenses';
+    if(oldWidget.businessId!=widget.businessId){
+      _type='expenses';_showLegacyTools=false;
+    }
   }
 
   @override
   Widget build(BuildContext context)=>Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
       _header(),
+      const SizedBox(height:17),
+      PilotCard(child:Column(
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const PilotSectionTitle('Unified upload is being built',
+            subtitle:'The future workspace accepts business files once and '
+              'sends uncertain records to Data Doctor. '
+              'No automatic financial posting.',
+            icon:Icons.layers_outlined),
+          const SizedBox(height:10),
+          const PilotNotice('This is the foundation preview. '
+            'The existing expense and general-file import tools remain '
+            'available separately for staged testing only.'),
+          const SizedBox(height:12),
+          OutlinedButton.icon(
+            key:const ValueKey('toggle_existing_import_tools'),
+            onPressed:()=>setState(()=>_showLegacyTools=!_showLegacyTools),
+            icon:Icon(_showLegacyTools
+              ?Icons.expand_less:Icons.expand_more),
+            label:Text(_showLegacyTools
+              ?'Hide existing import tools'
+              :'Show existing import tools'),
+          ),
+        ],
+      )),
+      if(_showLegacyTools)...[
       const SizedBox(height:24),
-      const PilotSectionTitle('Choose Your Data',
+      const PilotSectionTitle('Existing import tools',
         subtitle:'Choose the kind of file you want to add.',
         icon:Icons.table_rows_outlined),
       const SizedBox(height:13),
@@ -66,6 +94,7 @@ class _DataUploadCenterState extends State<DataUploadCenter> {
               businessId:widget.businessId),
         ),
       ),
+      ],
     ],
   );
 
@@ -93,8 +122,8 @@ class _DataUploadCenterState extends State<DataUploadCenter> {
           style:TextStyle(color:Colors.white,
             fontSize:28,letterSpacing:-0.7,fontWeight:FontWeight.w800)),
         const SizedBox(height:7),
-        const Text('Bring your existing CSV or Excel file. '
-          'Review it before anything is saved.',
+        const Text('One source hub, with Data Doctor review before '
+          'trusted analysis. The new upload workflow is in development.',
           style:TextStyle(color:Color(0xFFDCE8E1),
             height:1.45,fontSize:14)),
         const SizedBox(height:16),
