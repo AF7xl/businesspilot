@@ -59,6 +59,13 @@ void main(){
       await tester.tap(find.byKey(const ValueKey('hero_upload')));
       await tester.pumpAndSettle();
       expect(find.text('Data Workspace'),findsWidgets);
+      expect(find.text('Unified upload is being built'),findsOneWidget);
+      expect(find.byKey(const ValueKey('upload_expenses_tab')),findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('toggle_existing_import_tools')));
+      await tester.tap(
+        find.byKey(const ValueKey('toggle_existing_import_tools')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('upload_expenses_tab')),findsOneWidget);
       expect(find.byKey(const ValueKey('upload_other_tab')),findsOneWidget);
       expect(tester.takeException(),isNull);
