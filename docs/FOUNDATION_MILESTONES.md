@@ -1,5 +1,5 @@
 # BusinessPilot — Revised Foundation Milestones
-Date: 2026-12-08 · Status: F1 design accepted; only F2 implementation in progress.
+Date: 2026-12-08 · Status: F1 design accepted; F2 design and reference tests complete, awaiting acceptance.
 
 ## Product promise
 BusinessPilot is a scalable, source-independent business data intelligence SaaS, NOT an expense-tracking app with optional charts. Customer experience: **Upload → Data Doctor → Approved Data → Trusted Analytics → Automation & Intelligence**. Never claim uncertain financial data is verified.
@@ -20,7 +20,7 @@ BusinessPilot is a scalable, source-independent business data intelligence SaaS,
 **Acceptance:** analyzer and Flutter tests green; verify 360/768/1280px; navigate to every preview module; no false live financial values; manual responsive visual acceptance on staging/local. No production merge.
 **Rollback:** revert UI navigation and new widget file in isolated branch; no database rollback required.
 
-### F2 — Product & Data Contracts [ACTIVE]
+### F2 — Product & Data Contracts [DESIGN VERIFIED / AWAITING ACCEPTANCE]
 Specify versioned source file identities, dataset/row identifiers, canonical types, per-field uncertainties, approval states, traceable rules/decisions, analytics eligibility and job contracts. Review existing schema and reconcile duplicates before new migrations.
 **Acceptance:** reviewed API/data contract and isolation/permission threat model, plus fixtures and contract tests.
 
@@ -73,3 +73,6 @@ See `docs/DEVELOPMENT_STATUS.md`: source-aware VAT date checks exist on `feature
 
 ## F2 handoff — 2026-12-08
 Owner explicitly accepted F1's design and requested F2, with a more attractive premium visual direction. F1 checks passed at a0f98b23 (run 48031584130); residual browser/device QA stays on the pilot checklist. Active branch: feature/foundation-f2-data-contracts. Architecture and first assessment schema: docs/F2_ARCHITECTURE_AND_CONTRACTS.md. F2 is not complete; remaining contracts, threat-model review and CI must pass before F3. Historical F1 notes above describe their original status and are superseded by this checkpoint.
+
+## F2 completion checkpoint — 2026-12-08
+F2 architecture, assessment/control-plane schemas, security design, reference fixtures and tests committed. Latest code CI run 48034266749 passed 24/24 contract tests at a95dcec5. See docs/F2_ARCHITECTURE_AND_CONTRACTS.md and docs/F2_CONTROL_PLANE_AND_SECURITY.md. Implementation is design/reference only; production authorization, storage, queue, worker, ledger and analytics controls must be built/tested in their respective milestones. Await founder acceptance before F3. No merges or database changes.
