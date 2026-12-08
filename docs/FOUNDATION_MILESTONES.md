@@ -79,3 +79,6 @@ F2 architecture, assessment/control-plane schemas, security design, reference fi
 
 ## F3.1 checkpoint — 2026-12-08
 Founder authorized F3. Staging additive migration bp_f3_01_upload_intent_registry (20261208100257) deployed; synthetic rollback tests and ACL verification passed. Only metadata reservations implemented, not actual file storage or jobs. F3.2 storage/verification boundary next; queue, UI and live integration gates remain open. F4 blocked. See DEVELOPMENT_STATUS.md.
+
+## F3.2a checkpoint — 2026-12-08
+Staging private quarantine probe migration 20261208105533 applied, rollback policy tests passed, 28/28 Python reference/offline tests passed. Actual authenticated HTTP probe requires founder's staging session. No UI, general uploads, worker, queue or financial posting enabled. F3.2b and subsequent checkpoints remain blocked on verification. See F3_SECURE_DATA_HUB.md.
