@@ -2,9 +2,9 @@ name: BusinessPilot Flutter checks
 
 on:
   push:
-    branches: [feature/044-transaction-review-ui, feature/047-file-upload-center, feature/048-premium-ux-foundation]
+    branches: [feature/044-transaction-review-ui, feature/047-file-upload-center, feature/048-premium-ux-foundation, feature/049-universal-data-profiling]
   pull_request:
-    branches: [main, feature/045-expense-import-insights, feature/047-file-upload-center]
+    branches: [main, feature/045-expense-import-insights, feature/047-file-upload-center, feature/048-premium-ux-foundation]
     paths:
       - 'lib/**'
       - 'test/**'

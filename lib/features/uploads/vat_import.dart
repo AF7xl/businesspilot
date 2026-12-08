@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'universal_data_mapping.dart';
 
 /// A verified tax breakdown accompanies the accounting expense amount.
 /// It never decides whether VAT is recoverable or deductible for the owner.
 class VatImportPreview {
   const VatImportPreview(this.rows,this.errors,this.netTotal,this.taxTotal,this.grossTotal,
-    this.dateSuggestions);
+    this.dateSuggestions,{this.dateErrors=const {}});
   final List<Map<String,String>> rows;
   final List<String> errors;
   final double netTotal,taxTotal,grossTotal;
   final Map<int,String> dateSuggestions;
+  /// Original date values requiring manual review (no safe suggestion).
+  final Map<int,String> dateErrors;
   bool get valid=>errors.isEmpty&&rows.isNotEmpty;
 }
 
@@ -57,18 +60,31 @@ String _normalizeVatDate(String input){
       '${date.day.toString().padLeft(2,'0')}';
 }
 
+/// A manual override is accepted only after full date validation.
+/// The UI must still require the owner to confirm this value.
+bool isValidVatDateOverride(String value){
+  try{
+    _normalizeVatDate(value);
+    return true;
+  }on FormatException{
+    return false;
+  }
+}
+
 String _amount(String value,String field){
-  final s=value.trim();
-  // Source may have double representation noise, e.g. 120.00150000000002.
-  final parsed=double.tryParse(s);
+  final original=value.trim();
+  // Reuse conservative locale-aware 4dp normalization. Unlike rounding
+  // arbitrary fifth decimals, this only removes insignificant Excel float
+  // representation tails (absolute difference <= 0.0000000001).
+  final normalized=normalizeDecimalForReview(original,DecimalConvention.dot);
+  if(normalized==null){
+    throw FormatException('Check the $field amount or excess decimal precision.');
+  }
+  final parsed=double.tryParse(normalized);
   if(parsed==null||!parsed.isFinite||parsed<0||parsed>1e12){
     throw FormatException('Check the $field amount.');
   }
-  final normalized=(parsed*10000).round()/10000;
-  if((parsed-normalized).abs()>0.000051){
-    throw FormatException('The $field amount has too many decimal places.');
-  }
-  return normalized.toStringAsFixed(4);
+  return parsed.toStringAsFixed(4);
 }
 
 VatImportPreview prepareVatExpenses(List<List<String>> grid,{
@@ -78,6 +94,7 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
 }){
   final errors=<String>[], result=<Map<String,String>>[];
   final dateSuggestions=<int,String>{};
+  final dateErrors=<int,String>{};
   final occurrences=<String,int>{};
   if(!isVatWorkbook(grid)){
     return VatImportPreview([],['We could not find the six VAT expense columns.'],0,0,0,{});
@@ -104,6 +121,7 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
           dateSuggestions[i+1]=suggestion;
           throw FormatException('Check the date. It may be $suggestion.');
         }
+        dateErrors[i+1]=rawDate;
         rethrow;
       }
       final category=at('category'),vendor=at('vendor');
@@ -143,13 +161,32 @@ VatImportPreview prepareVatExpenses(List<List<String>> grid,{
     }
   }
   if(errors.isNotEmpty)result.clear();
-  return VatImportPreview(result,errors,netSum,taxSum,grossSum,dateSuggestions);
+  return VatImportPreview(result,errors,netSum,taxSum,grossSum,
+    dateSuggestions,dateErrors:dateErrors);
 }
 
 /// Suggests only a narrowly recognizable missing-separator typo.
 /// The user MUST confirm the suggestion; never auto-fix financial dates.
 String? suggestVatDateCorrection(String raw){
-  final m=RegExp(r'^([0-9]{2})/([0-9]{2})([0-9]{4})$').firstMatch(raw.trim());
+  // Spreadsheet exports sometimes include a local ISO timestamp. Require
+  // user confirmation before dropping its time (no timezone is inferred).
+  final timestamp=RegExp(
+    r'^(\d{4}-\d{2}-\d{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]{1,6})?$')
+      .firstMatch(raw.trim());
+  if(timestamp!=null){
+    final hours=int.parse(timestamp.group(2)!);
+    final minutes=int.parse(timestamp.group(3)!);
+    final seconds=int.parse(timestamp.group(4)!);
+    if(hours<24&&minutes<60&&seconds<60){
+      final proposed=timestamp.group(1)!;
+      try{
+        _normalizeVatDate(proposed);
+        return proposed;
+      }catch(_){/* Do not suggest invalid or future dates. */}
+    }
+  }
+  final m=RegExp(r'^([0-9]{2})/([0-9]{2})([0-9]{4})$')
+    .firstMatch(raw.trim());
   if(m==null)return null;
   final proposal='${m.group(1)}/${m.group(2)}/${m.group(3)}';
   try{
