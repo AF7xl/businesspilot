@@ -7,7 +7,7 @@ from pathlib import Path
 from jsonschema import ValidationError
 from control_plane_reference import (validate, check_upload, check_lease,
     check_manifest, check_decision, check_approval, check_posting,
-    replay_disposition, check_metric)
+    replay_disposition, check_metric, check_qualified_metric)
 
 ROOT = Path(__file__).resolve().parents[1]
 BATCH = json.loads((ROOT / "contracts/v1/fixtures/assessment-batch.json").read_text())
@@ -16,6 +16,8 @@ OTHER = "88888888-8888-4888-8888-888888888888"
 ID = "99999999-9999-4999-8999-999999999999"
 H = "b"*64
 NOW = datetime(2026, 12, 8, 9, tzinfo=timezone.utc)
+INVENTORY = {row['row_id']: (row['source_record'], frozenset(c['column_id'] for c in row['cells']))
+             for row in BATCH['rows']}
 def msg(op, **kwargs):
     return dict(contract_version="1.0", operation=op, business_id=B, **kwargs)
 
@@ -42,14 +44,15 @@ class ControlPlaneTests(unittest.TestCase):
         i=msg("upload_intent",source_id=BATCH["source_id"],file_name="example.csv",
             media_type="text/csv",declared_bytes=100,client_sha256=H,idempotency_key=ID)
         v=msg("upload_verified",source_id=BATCH["source_id"],upload_id=BATCH["upload_id"],
-            verified_bytes=100,source_sha256=H,object_revision="object-1",scan_status="passed")
-        check_upload(i,v,B,100)
+            verified_bytes=100,source_sha256=H,object_revision="object-1",scan_status="passed",intent_key=ID)
+        check_upload(i,v,B,100,BATCH['upload_id'])
         for changed in (dict(v,business_id=OTHER),dict(v,source_sha256="c"*64),
-                        dict(v,verified_bytes=99),dict(v,scan_status="failed")):
+                        dict(v,verified_bytes=99),dict(v,scan_status="failed"),
+                        dict(v,upload_id=OTHER),dict(v,intent_key=OTHER)):
             with self.assertRaises((ValueError,ValidationError)):
-                check_upload(i,changed,B,100)
+                check_upload(i,changed,B,100,BATCH['upload_id'])
         with self.assertRaises(ValueError):
-            check_upload(i,v,B,99)
+            check_upload(i,v,B,99,BATCH['upload_id'])
 
     def test_lease_fencing_and_expiry(self):
         lease=make_lease()
@@ -68,15 +71,15 @@ class ControlPlaneTests(unittest.TestCase):
         batches={0:json.dumps(BATCH).encode()}
         m=make_manifest(lease,batches)
         m.pop("lease_expires_at")
-        self.assertTrue(check_manifest(m,lease,active,NOW,batches,1))
+        self.assertTrue(check_manifest(m,lease,active,NOW,batches,INVENTORY))
         for changed in (dict(m,row_count=2),dict(m,business_id=OTHER),
                         dict(m,attempt=2),dict(m,batches=[])):
             with self.assertRaises((ValueError,ValidationError)):
-                check_manifest(changed,lease,active,NOW,batches,1)
+                check_manifest(changed,lease,active,NOW,batches,INVENTORY)
         with self.assertRaises(ValueError):
-            check_manifest(m,lease,active,NOW,{0:batches[0]+b" "},1)
+            check_manifest(m,lease,active,NOW,{0:batches[0]+b" "},INVENTORY)
         with self.assertRaises(ValueError):
-            check_manifest(m,lease,active,NOW,batches,2)
+            check_manifest(m,lease,active,NOW,batches,{OTHER: next(iter(INVENTORY.values()))})
 
     def test_cross_batch_duplicate(self):
         lease=make_lease()
@@ -84,7 +87,7 @@ class ControlPlaneTests(unittest.TestCase):
         m=make_manifest(lease,batches)
         m.pop("lease_expires_at")
         with self.assertRaises(ValueError):
-            check_manifest(m,lease,dict(lease,state="running"),NOW,batches,2)
+            check_manifest(m,lease,dict(lease,state="running"),NOW,batches,INVENTORY)
 
     def test_decision_scoped_and_non_authorizing(self):
         d=msg("decision",**version(),issue_id=ID,action="edit_value",
@@ -151,3 +154,35 @@ class ControlPlaneTests(unittest.TestCase):
         lease=make_lease()
         with self.assertRaises(ValidationError):
             validate(dict(lease,approved=True))
+
+    def test_manifest_rejects_wrong_column_inventory(self):
+        lease=make_lease()
+        batches={0:json.dumps(BATCH).encode()}
+        m=make_manifest(lease,batches)
+        m.pop("lease_expires_at")
+        wrong={rid:(pos,cols | {"not-in-source"}) for rid,(pos,cols) in INVENTORY.items()}
+        with self.assertRaises(ValueError):
+            check_manifest(m,lease,dict(lease,state="running"),NOW,batches,wrong)
+
+    def test_qualification_blocks_wrong_kind_and_unverified_dates(self):
+        m=msg("metric_result",dataset_id=BATCH["dataset_id"],version_id=BATCH["version_id"],
+            metric="monthly_expense",status="eligible",amount="105.00",currency="AED",
+            reporting_period=dict(start="2026-10-01",end="2026-10-31"),
+            included_rows=1,excluded_rows=0,source_rows=1,
+            reasons=[],computed_at="2026-12-08T09:00:00+00:00")
+        trusted=dict(business_id=B,dataset_id=m["dataset_id"],version_id=m["version_id"],
+            state="approved",dataset_kind="expenses",coverage_verified=True,
+            currency_verified=True,amount_basis_verified=True,cost_basis_verified=False,
+            reconciled_posting=True,period_verified=True,included_rows=1,excluded_rows=0,source_rows=1)
+        check_qualified_metric(m,B,trusted)
+        for changed in (dict(trusted,period_verified=False),dict(trusted,dataset_kind="quotations"),
+                        dict(trusted,state="needs_review"),dict(trusted,reconciled_posting=False),
+                        dict(trusted,coverage_verified=False),dict(trusted,version_id=OTHER)):
+            with self.assertRaises(ValueError):
+                check_qualified_metric(m,B,changed)
+        blocked=dict(m,status="blocked",amount=None,included_rows=0,excluded_rows=1,
+                     reasons=["ambiguous dates"])
+        check_qualified_metric(blocked,B,dict(trusted,period_verified=False))
+        with self.assertRaises(ValueError):
+            check_qualified_metric(dict(m,metric="gross_profit"),B,
+                                   dict(trusted,dataset_kind="sales"))

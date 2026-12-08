@@ -121,6 +121,10 @@
         },
         "scan_status": {
           "const": "passed"
+        },
+        "intent_key": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "required": [
@@ -132,7 +136,8 @@
         "verified_bytes",
         "source_sha256",
         "object_revision",
-        "scan_status"
+        "scan_status",
+        "intent_key"
       ]
     },
     "lease": {

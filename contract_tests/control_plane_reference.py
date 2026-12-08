@@ -24,14 +24,16 @@ def validate(message):
 def scope(message, trusted_business_id):
     require(message["business_id"] == trusted_business_id, "tenant mismatch")
 
-def check_upload(intent, verified, trusted_business_id, quota_bytes):
+def check_upload(intent, verified, trusted_business_id, quota_bytes, registered_upload_id):
     validate(intent)
     validate(verified)
     scope(intent, trusted_business_id)
     scope(verified, trusted_business_id)
     require(intent["operation"] == "upload_intent" and
             verified["operation"] == "upload_verified", "wrong operation")
-    require(intent["source_id"] == verified["source_id"], "wrong source")
+    require(intent["source_id"] == verified["source_id"] and
+            verified["upload_id"] == registered_upload_id and
+            verified["intent_key"] == intent["idempotency_key"], "wrong upload session")
     require(verified["verified_bytes"] == intent["declared_bytes"] <= quota_bytes,
             "byte count or quota mismatch")
     require(verified["source_sha256"] == intent["client_sha256"], "hash mismatch")
@@ -46,9 +48,10 @@ def check_lease(lease, active, now):
             now < datetime.fromisoformat(active["lease_expires_at"]),
             "expired lease")
 
-def check_manifest(manifest, lease, active, now, stored_batches, expected_rows):
-    """stored_batches = server-verified immutable bytes; expected_rows = trusted extraction count.
-    In production verify streaming, resource limits and persist unique row keys, not a giant list.
+def check_manifest(manifest, lease, active, now, stored_batches, expected_inventory):
+    """expected_inventory maps trusted row IDs to (source record, column-ID set).
+    stored_batches are previously schema-validated, immutable accepted bytes.
+    Production uses streamed inventory checks and persistent unique row keys.
     """
     validate(manifest)
     check_lease(lease, active, now)
@@ -72,12 +75,16 @@ def check_manifest(manifest, lease, active, now, stored_batches, expected_rows):
         for row in batch["rows"]:
             require(row["row_id"] not in ids and row["source_record"] not in positions,
                     "duplicate cross-batch identity")
+            require(expected_inventory.get(row["row_id"]) ==
+                    (row["source_record"], frozenset(c["column_id"] for c in row["cells"])),
+                    "row or columns outside source inventory")
             ids.add(row["row_id"])
             positions.add(row["source_record"])
         total_rows += e["row_count"]
         total_issues += e["issue_count"]
-    require(total_rows == manifest["row_count"] == expected_rows and
-            total_issues == manifest["issue_count"], "manifest totals mismatch")
+    require(ids == set(expected_inventory) and
+            total_rows == manifest["row_count"] == len(expected_inventory) and
+            total_issues == manifest["issue_count"], "manifest inventory or totals mismatch")
     return True
 
 def check_version(message, current, trusted_business_id):
@@ -161,3 +168,49 @@ def check_metric(message, trusted_business_id):
     period = message["reporting_period"]
     if period:
         require(period["start"] <= period["end"], "invalid period ordering")
+
+def qualified_status(metric, trusted):
+    """Illustrative conservative metric eligibility policy, NOT a computation.
+    trusted fields represent server-verified evidence for this metric's scope.
+    """
+    if trusted["state"] != "approved" or not trusted["coverage_verified"]:
+        return "blocked"
+    kind = trusted["dataset_kind"]
+    if metric in ("expense_total", "monthly_expense"):
+        if kind != "expenses":
+            return "blocked"
+    elif metric == "sales_total":
+        if kind != "sales":
+            return "blocked"
+    elif metric == "gross_profit":
+        if kind != "sales" or not trusted["cost_basis_verified"]:
+            return "blocked"
+    elif metric == "quotation_total":
+        if kind != "quotations":
+            return "blocked"
+    elif metric != "row_count":
+        return "blocked"
+    if metric != "row_count":
+        if not (trusted["currency_verified"] and trusted["amount_basis_verified"]):
+            return "blocked"
+    if metric in ("expense_total", "monthly_expense", "sales_total", "gross_profit"):
+        if not trusted["reconciled_posting"]:
+            return "blocked"
+    if metric == "monthly_expense" and not trusted["period_verified"]:
+        return "blocked"
+    if trusted["included_rows"] == 0:
+        return "blocked"
+    return "partial" if trusted["excluded_rows"] > 0 else "eligible"
+
+def check_qualified_metric(message, trusted_business_id, trusted):
+    check_metric(message, trusted_business_id)
+    require(all(message[k] == trusted[k] for k in
+                ("business_id", "dataset_id", "version_id")), "metric version mismatch")
+    status = qualified_status(message["metric"], trusted)
+    require(message["status"] == status, "unsupported metric eligibility")
+    require(message["source_rows"] == trusted["source_rows"], "source coverage mismatch")
+    if status == "blocked":
+        require(message["included_rows"] == 0, "blocked metric contains included rows")
+    else:
+        require(all(message[k] == trusted[k] for k in
+                    ("included_rows", "excluded_rows")), "eligible coverage mismatch")

@@ -7,7 +7,7 @@ All messages use v1.0, strict field allowlists, UUID identities, authenticated t
 | Envelope | Binding / gate |
 | --- | --- |
 | upload_intent | authorized source, declared size/hash, media, scoped retry key; server generates opaque object path |
-| upload_verified | server-observed bytes, hash, private immutable object version, scan passed; validate against intent and quota |
+| upload_verified | server-observed bytes, hash, private immutable object version, scan passed; bind to registered upload ID and intent key, validate against quota |
 | lease | server-claimed job, dataset/version, upload/source, monotonic attempt, mapping/ruleset, expiry; identity is not credential |
 | manifest | ordered batch indices, SHA256 of exact accepted UTF-8 bytes, aggregate counts, same lease and source; publish only after complete verification |
 | decision | exact issue and immutable version hash, revision precondition, explicit reason and evidence; keep original/defer not automatic resolution |
@@ -35,3 +35,8 @@ All messages use v1.0, strict field allowlists, UUID identities, authenticated t
 
 ## Reference test limitations
 Tests model logical checks on trusted in-memory context; no SQL/HTTP, concurrency, genuine access tokens, storage, queue or worker. The reference module is deliberately kept in contract_tests; it is not production validation. Batch schema/semantic checks happen separately before manifest storage. Monetary tests cover one illustrative net+tax=gross invariant only, not full reconciliation; check configured currency/precision and use exact Decimal/NUMERIC at implementation. Server derives trusted state, not from input. Independent security review and adversarial integration tests required before pilot.
+
+## Reference hardening follow-up
+- Upload receipt now binds the registered upload ID and upload intent key, not just source/hash/size.
+- Manifest reference compares the exact trusted row IDs, source-record positions and column identities, rejecting same-count substitution. Production must still validate source extraction itself, schema and bytes before accepting batches, and use bounded persistent inventory joins.
+- Added conservative trusted-state qualification examples: unapproved datasets, missing reconciliation, unverifiable periods, incorrect dataset kind and missing cost basis block affected metrics. This does not compute the financial amount or validate an actual caller/tenant; production must derive all trusted flags and amounts from independently checked records.
