@@ -10,6 +10,7 @@ import 'vat_overlap_decision_dialog.dart';
 import '../uploads/business_file_reader.dart';
 import '../uploads/vat_import.dart';
 import '../uploads/vat_date_pattern_check.dart';
+import '../uploads/vat_reporting_period.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/pilot_ui.dart';
 
@@ -67,6 +68,15 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
   VatImportPreview? _vatPreview;
   VatDatePatternCheck? get _vatDateWarning=>_vatPreview?.valid==true
     ?checkVatDatePattern(_vatPreview!.rows):null;
+  VatPeriodKind? _vatPeriodKind;
+  String _vatReportingMonth='';
+  bool get _vatIsExcel=>_filename?.toLowerCase().endsWith('.xlsx')??false;
+  VatPeriodCheck? get _vatPeriodCheck{
+    if(!_vatIsExcel||_vatPreview?.valid!=true)return null;
+    return checkVatReportingPeriod(_vatPreview!.rows,
+      kind:_vatPeriodKind,declaredMonth:_vatReportingMonth);
+  }
+  bool get _vatPeriodBlocked=>_vatIsExcel&&_vatPeriodCheck?.ready!=true;
   Map<int,String> _vatDateCorrections={};
   Map<int,String> _vatManualDateDrafts={};
   List<Map<String,dynamic>> _vatOverlapCandidates=[];
@@ -81,6 +91,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     if (oldWidget.businessId != widget.businessId) {
       _grid=null; _parsedUpload=null; _selectedSheet=null;
       _vatCurrency=null;_vatPreview=null;_vatDateCorrections={};
+      _vatPeriodKind=null;_vatReportingMonth='';
       _vatManualDateDrafts={};_vatOverlapCandidates=[];_vatSavedDecisions=[];
       _mapping={}; _validation=null; _batchId=null;
       _refresh();
@@ -179,6 +190,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
         _batchId=_newUuid();
         _validation=null;
         _vatCurrency=null;_vatPreview=null;_vatGross=true;
+        _vatPeriodKind=null;_vatReportingMonth='';
         _vatDateCorrections={};_vatManualDateDrafts={};
         _vatOverlapCandidates=[];_vatSavedDecisions=[];
         _notice='File ready. Check the columns, then check your data.';
@@ -189,6 +201,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
       setState(() {
         _grid=null;_parsedUpload=null;_selectedSheet=null;
         _vatCurrency=null;_vatPreview=null;_vatManualDateDrafts={};
+        _vatPeriodKind=null;_vatReportingMonth='';
         _vatOverlapCandidates=[];_vatSavedDecisions=[];
         _mapping={};_validation=null;_batchId=null;
         _error=e is FormatException?e.message:'We could not open this file.';
@@ -353,6 +366,11 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final file=_filename;
     if(preview==null||!preview.valid||batch==null||file==null||
        _working||!_vatReadyForReviewedImport){return;}
+    if(_vatPeriodBlocked){
+      setState(()=>_error='Import blocked: reporting period not verified '
+        'or dates fall outside it. Nothing was posted.');
+      return;
+    }
     if(_vatDateWarning?.suspicious==true){
       setState(()=>_error='Import blocked: possible day/month date swap. '
         'Compare the original Excel dates and correct the file first. '
@@ -458,6 +476,11 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
     final filename=_filename;
     final sheet=_selectedSheet;
     if(preview==null||!preview.valid||id==null||filename==null||_working)return;
+    if(_vatPeriodBlocked){
+      setState(()=>_error='Import blocked: confirm the intended reporting '
+        'period and resolve dates outside it. Nothing was imported.');
+      return;
+    }
     if(_vatDateWarning?.suspicious==true){
       setState(()=>_error='Import blocked: possible day/month reversal in '
         'Excel dates. Check the original file and correct dates before '
@@ -757,6 +780,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                 _grid=selected.first.rows;
                 _mapping=autoMapExpenseHeaders(selected.first.rows.first);
                 _validation=null;_vatPreview=null;_vatCurrency=null;
+                _vatPeriodKind=null;_vatReportingMonth='';
                 _vatDateCorrections={};_vatManualDateDrafts={};
                 _batchId=_newUuid();
               });
@@ -787,6 +811,54 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
             },
           ),
           const SizedBox(height:10),
+          if(_vatIsExcel)...[
+            const SizedBox(height:12),
+            Text('Verify dates from the original Excel file',
+              style:Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height:6),
+            const Text('Excel date formats can vary. Confirm which '
+              'reporting period this worksheet represents. Dates are '
+              'never swapped automatically.'),
+            const SizedBox(height:8),
+            DropdownButtonFormField<VatPeriodKind>(
+              key:const ValueKey('vat_period_kind'),
+              value:_vatPeriodKind,isExpanded:true,
+              decoration:const InputDecoration(
+                labelText:'What period does this worksheet cover? *'),
+              items:const [
+                DropdownMenuItem(value:VatPeriodKind.singleMonth,
+                  child:Text('One reporting month')),
+                DropdownMenuItem(value:VatPeriodKind.multipleMonths,
+                  child:Text('Multiple reporting months')),
+              ],
+              onChanged:_working?null:(value){
+                setState((){
+                  _vatPeriodKind=value;
+                  _vatOverlapCandidates=[];_vatSavedDecisions=[];
+                });
+              },
+            ),
+            if(_vatPeriodKind==VatPeriodKind.singleMonth)...[
+              const SizedBox(height:8),
+              TextFormField(
+                key:const ValueKey('vat_reporting_month'),
+                initialValue:_vatReportingMonth,
+                decoration:const InputDecoration(
+                  labelText:'Intended month (YYYY-MM)',hintText:'2026-10'),
+                onChanged:(value){
+                  setState((){
+                    _vatReportingMonth=value;
+                    _vatOverlapCandidates=[];_vatSavedDecisions=[];
+                  });
+                },
+              ),
+            ],
+            if(_vatPeriodCheck!=null)...[
+              const SizedBox(height:8),
+              PilotNotice(_vatPeriodCheck!.message,
+                isError:!_vatPeriodCheck!.ready),
+            ],
+          ],
           Text('Which amount should count in your spending?',
             style:Theme.of(context).textTheme.titleMedium),
           const SizedBox(height:6),
@@ -982,7 +1054,7 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
                 '· Including VAT: ${_vatPreview!.grossTotal.toStringAsFixed(2)}'),
               const SizedBox(height:12),
               FilledButton.icon(
-                onPressed:_working?null:_importVat,
+                onPressed:_working||_vatPeriodBlocked?null:_importVat,
                 icon:const Icon(Icons.check_circle_outline),
                 label:const Text('Import VAT expenses'),
               ),
@@ -1351,8 +1423,8 @@ class _ExpenseInsightsPageState extends State<ExpenseInsightsPage> {
               Padding(padding:const EdgeInsets.only(top:12),
                 child:OutlinedButton.icon(
                   key:const ValueKey('vat_import_after_reconciliation'),
-                  onPressed:_working||_vatDateWarning?.suspicious==true
-                    ?null:_importVatAfterReview,
+                  onPressed:_working||_vatDateWarning?.suspicious==true||
+                    _vatPeriodBlocked?null:_importVatAfterReview,
                   icon:const Icon(Icons.verified_user_outlined),
                   label:const Text('Review approved import'),
                 )),
