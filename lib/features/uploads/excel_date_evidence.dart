@@ -21,7 +21,7 @@ class ExcelDateCellEvidence {
 
   bool get hasAmbiguousMonthDayFormat {
     final format=numberFormat.toLowerCase().replaceAll(
-      RegExp(r'"[^"]*"|\\.|\\[[^\\]]*\\'), '');
+      RegExp(r'"[^"]*"'), '');
     final hasMonth=RegExp(r'm+').hasMatch(format);
     final hasDay=RegExp(r'd+').hasMatch(format);
     // Both MM/DD and DD/MM formats require source interpretation.
@@ -80,8 +80,7 @@ Map<String,ExcelDateCellEvidence> readExcelDateEvidence(
     final raw=value.first.innerText.trim();
     // Only date-like formatted cells or ISO-date typed cells are retained.
     if(type!='d' &&
-       !(RegExp(r'[dmy]',caseSensitive:false).hasMatch(format) &&
-         RegExp(r'[dm]',caseSensitive:false).hasMatch(format)))continue;
+       !(RegExp(r'd',caseSensitive:false).hasMatch(format)))continue;
     evidence[ref]=ExcelDateCellEvidence(
       reference:ref,rawValue:raw,numberFormat:format,sourceType:type);
   }
