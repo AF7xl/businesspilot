@@ -273,3 +273,9 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 ## F1 local analyzer follow-up — 2026-12-08
 - User reported exactly one local analyzer info diagnostic: curly_braces_in_flow_control_structures in excel_date_evidence.dart at 83:61.
 - Commit 39b4813d encloses the existing multiline guard's continue statement in braces; condition and data behavior are unchanged. No database operations or new milestone work. Local analyzer rerun and CI at the updated code revision remain pending.
+
+## F1 final verification checkpoint — 2026-12-08
+- Latest lint-fix baseline commit 213bbf40: GitHub Actions run 48030644017 completed successfully. Job log confirms **125 tests passed**; static-analysis step succeeded under the existing CI policy, with informational deprecations on the newer CI Flutter SDK. This is not a claim that local Flutter analyzer is clean.
+- Commit 931288ca extends responsive widget tests to exercise Automation, Intelligence and returning to Data Hub, as well as the existing Data Doctor and Analytics checks, at 360/768/1280px. New test revision CI pending.
+- Final manual acceptance: pull this branch, run flutter analyze and flutter test locally, launch with existing staging configuration; verify Overview, uncluttered Data Workspace, all five read-only Blueprint tabs, settings, mobile/tablet/desktop layout and no live-looking illustrative financial values. Owner must confirm actual UI acceptance. Do not import or alter real expenses during this review.
+- F1 remains active; F2 architecture/data contracts blocked until the UI acceptance gate passes. No new schema, financial changes, production deployment or Python service work.
