@@ -5,13 +5,18 @@ import 'package:spreadsheet_decoder/spreadsheet_decoder.dart';
 import '../expenses/expense_csv.dart';
 import 'vat_import.dart';
 import 'vat_formula_cache.dart';
+import 'excel_date_evidence.dart';
 
 /// A selected worksheet is always treated as user-supplied, untrusted data.
 /// Never infer whether a monetary column is sales, payments, profit or tax.
 class UploadSheet {
-  const UploadSheet(this.name,this.rows);
+  const UploadSheet(this.name,this.rows,{
+    this.dateEvidence=const {},
+  });
   final String name;
   final List<List<String>> rows;
+  /// Exact XLSX cell provenance. Never reinterpret the source automatically.
+  final Map<String,ExcelDateCellEvidence> dateEvidence;
 }
 
 class ParsedUpload {
@@ -112,7 +117,12 @@ ParsedUpload parseBusinessFile(String filename,List<int> bytes) {
         }
       }
     }
-    if(normalized.length>1)sheets.add(UploadSheet(entry.key,normalized));
+    if(normalized.length>1){
+      final dateEvidence=isVatWorkbook(normalized)
+        ?readExcelDateEvidence(bytes,sheetIndex)
+        :<String,ExcelDateCellEvidence>{};
+      sheets.add(UploadSheet(entry.key,normalized,dateEvidence:dateEvidence));
+    }
   }
   if(sheets.isEmpty){
     throw const FormatException('We could not find a worksheet with column names and expense rows.');
