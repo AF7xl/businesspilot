@@ -387,6 +387,14 @@ class _HomePageState extends State<HomePage> {
             icon:Icons.account_balance_wallet_outlined)),
         ]);
       }),
+      if(data?['date_quality'] is Map &&
+          (data!['date_quality'] as Map)['suspected_day_month_inversion']==true)...[
+        const SizedBox(height:12),
+        const PilotNotice('Date-quality warning: some recorded expense '
+          'dates may be wrong. These totals are posted values, not '
+          'independently verified monthly business performance.',
+          isError:true),
+      ],
       const SizedBox(height:18),
       if(data==null && !_loading)
         _gentleState('Your overview is ready for business data',
@@ -402,7 +410,7 @@ class _HomePageState extends State<HomePage> {
         PilotCard(child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             const PilotSectionTitle('Recorded spending',
-              subtitle:'Verified expenses by currency. This is not profit.',
+              subtitle:'Posted expense amounts by currency. Reporting dates and coverage may need review.',
               icon:Icons.insights_outlined),
             const SizedBox(height:14),
             for(final raw in currencies)
