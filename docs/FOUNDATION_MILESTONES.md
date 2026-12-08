@@ -1,0 +1,58 @@
+# BusinessPilot — Revised Foundation Milestones
+Date: 2026-12-08 · Status: Proposed platform architecture; only F1 implementation in progress.
+
+## Product promise
+BusinessPilot is a scalable, source-independent business data intelligence SaaS, NOT an expense-tracking app with optional charts. Customer experience: **Upload → Data Doctor → Approved Data → Trusted Analytics → Automation & Intelligence**. Never claim uncertain financial data is verified.
+
+## Delivery constraints
+- One verified milestone at a time; current scoped implementation **F1** only.
+- Existing Milestone 1 responsive acceptance has not yet been signed off. F1 is a limited *foundation design/UX review* on a new branch, not authorization to begin Python backend work.
+- December 20, 2026 is a controlled design-partner pilot target, not a commitment to ship all platform capabilities.
+- Production database, genuine financial records, staging 67-row NEWVAT.xlsx posting, and current POS credentials MUST remain untouched.
+- All future services require isolation by business ID, RLS/least privilege, job provenance, financial reconciliation, auditability and rollback tests.
+
+## Foundation milestones — sequential, separate approvals
+
+### F1 — Product Structure and Premium UI Blueprint [ACTIVE]
+**Scope:** Document user journey and major modules, create responsive read-only interactive Flutter blueprint. Reuse existing premium theme. No new ingestion, approvals, analytics or accounting writes.
+**Preview flow:** Business Overview → Platform Blueprint → Data Hub / Data Doctor / Analytics / Automation / Intelligence. Prominent preview-only banner; module descriptions are future-state designs.
+**Deliverables:** `lib/features/home/platform_blueprint_page.dart`, navigation entry in existing premium shell, mobile/tablet/desktop widget tests, status log.
+**Acceptance:** analyzer and Flutter tests green; verify 360/768/1280px; navigate to every preview module; no false live financial values; manual responsive visual acceptance on staging/local. No production merge.
+**Rollback:** revert UI navigation and new widget file in isolated branch; no database rollback required.
+
+### F2 — Product & Data Contracts [BLOCKED until F1 accepted]
+Specify versioned source file identities, dataset/row identifiers, canonical types, per-field uncertainties, approval states, traceable rules/decisions, analytics eligibility and job contracts. Review existing schema and reconcile duplicates before new migrations.
+**Acceptance:** reviewed API/data contract and isolation/permission threat model, plus fixtures and contract tests.
+
+### F3 — Secure Ingestion Boundary [BLOCKED]
+Private tenant-scoped object storage, signed upload sessions, content scanning, hashing, upload metadata, configurable size limits, durable queue and job transitions. Upload never posts money.
+**Acceptance:** isolation, malicious-file, retries, cancellation, idempotency, size limits, audit and restore tests.
+
+### F4 — Python Processing Worker [BLOCKED]
+Containerized Python worker with pandas/openpyxl/Decimal; benchmark Polars/Arrow/DuckDB only where justified. Parsed evidence and proposed changes return to reviewed dataset versions; no unrestricted ledger writes.
+**Acceptance:** deterministic messy-date/number normalization; 1k/10k/100k/1m synthetic benchmarks, bounded memory, worker restart/retry, reproducible output and precision checks.
+
+### F5 — Data Doctor Core [BLOCKED]
+Typed issues, severity, complete-row review, evidence-based category/date/duplicate decisions, bulk rule preview, owner approval, immutable revision and server revalidation.
+**Acceptance:** full workflow for affected mixed file and repeat upload without double counting; unavailable values are not guessed.
+
+### F6 — Trusted Analytics Gate [BLOCKED]
+Canonical reporting from approved and reconciled versions only; per-KPI eligibility, provenance, freshness/completeness warnings. Optional AI answers grounded in reviewed metrics later.
+**Acceptance:** month/date integrity, VAT/money reconciliation, cross-tenant denial, reproducible totals and partial coverage verification.
+
+### F7 — Controlled Design-Partner Pilot Gate [BLOCKED]
+Operational readiness, product usability, security, monitoring and rollback, isolated tenant tests and customer acceptance. Defer unsupported modules.
+
+## Non-negotiable F1 visual direction
+- Calm premium business interface; mobile-first and responsive desktop workspace.
+- **Data Hub** is upload and source status, **Data Doctor** is all cleaning/correction, **Analytics** shows only qualified facts.
+- Never simulate real company numbers in production pages; static sample inside explicit blueprint only.
+- No Python dependency or Supabase migration during F1.
+
+## Existing work / blockers
+See `docs/DEVELOPMENT_STATUS.md`: source-aware VAT date checks exist on `feature/049-universal-data-profiling`; prior UX Milestone 1 manual sign-off incomplete; 67 genuinely posted staging expense dates need original Excel evidence and audited owner-approved repair. This issue is not solved by the blueprint.
+
+## F1 verification record
+- Branch: `feature/foundation-f1-platform-blueprint`, created from `feature/049-universal-data-profiling`.
+- New UI and test commits: check latest GitHub Actions result before marking tests passed.
+- Manual 360/768/1280 navigation and real-browser visual acceptance remains required even after CI.
