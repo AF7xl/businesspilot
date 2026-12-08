@@ -42,6 +42,9 @@ class _PlatformBlueprintPageState extends State<PlatformBlueprintPage> {
   Widget build(BuildContext context)=>Column(
     crossAxisAlignment:CrossAxisAlignment.start,
     children:[
+      const PilotSectionTitle('Platform Blueprint',
+        subtitle:'Preview the BusinessPilot platform before implementation.'),
+      const SizedBox(height:12),
       const PilotNotice('Design blueprint only. This screen shows the intended '
         'BusinessPilot experience; it does not upload, clean, approve, post '
         'or analyze real business data.',
