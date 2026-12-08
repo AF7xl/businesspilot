@@ -1,7 +1,7 @@
 name: BusinessPilot data contract checks
 on:
   push:
-    branches: [feature/foundation-f2-data-contracts]
+    branches: [feature/foundation-f2-data-contracts, feature/foundation-f3-secure-ingestion]
   pull_request:
     paths:
       - 'contracts/**'

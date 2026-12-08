@@ -1,5 +1,5 @@
 # BusinessPilot — Revised Foundation Milestones
-Date: 2026-12-08 · Status: F1 design accepted; F2 design and reference tests complete, awaiting acceptance.
+Date: 2026-12-08 · Status: F1/F2 accepted; F3 secure ingestion active.
 
 ## Product promise
 BusinessPilot is a scalable, source-independent business data intelligence SaaS, NOT an expense-tracking app with optional charts. Customer experience: **Upload → Data Doctor → Approved Data → Trusted Analytics → Automation & Intelligence**. Never claim uncertain financial data is verified.
@@ -20,11 +20,11 @@ BusinessPilot is a scalable, source-independent business data intelligence SaaS,
 **Acceptance:** analyzer and Flutter tests green; verify 360/768/1280px; navigate to every preview module; no false live financial values; manual responsive visual acceptance on staging/local. No production merge.
 **Rollback:** revert UI navigation and new widget file in isolated branch; no database rollback required.
 
-### F2 — Product & Data Contracts [DESIGN VERIFIED / AWAITING ACCEPTANCE]
+### F2 — Product & Data Contracts [DESIGN VERIFIED / ACCEPTED]
 Specify versioned source file identities, dataset/row identifiers, canonical types, per-field uncertainties, approval states, traceable rules/decisions, analytics eligibility and job contracts. Review existing schema and reconcile duplicates before new migrations.
 **Acceptance:** reviewed API/data contract and isolation/permission threat model, plus fixtures and contract tests.
 
-### F3 — Secure Ingestion Boundary [BLOCKED]
+### F3 — Secure Ingestion Boundary [ACTIVE]
 Private tenant-scoped object storage, signed upload sessions, content scanning, hashing, upload metadata, configurable size limits, durable queue and job transitions. Upload never posts money.
 **Acceptance:** isolation, malicious-file, retries, cancellation, idempotency, size limits, audit and restore tests.
 
@@ -76,3 +76,6 @@ Owner explicitly accepted F1's design and requested F2, with a more attractive p
 
 ## F2 completion checkpoint — 2026-12-08
 F2 architecture, assessment/control-plane schemas, security design, reference fixtures and tests committed. Latest code CI run 48034266749 passed 24/24 contract tests at a95dcec5. See docs/F2_ARCHITECTURE_AND_CONTRACTS.md and docs/F2_CONTROL_PLANE_AND_SECURITY.md. Implementation is design/reference only; production authorization, storage, queue, worker, ledger and analytics controls must be built/tested in their respective milestones. Await founder acceptance before F3. No merges or database changes.
+
+## F3.1 checkpoint — 2026-12-08
+Founder authorized F3. Staging additive migration bp_f3_01_upload_intent_registry (20261208100257) deployed; synthetic rollback tests and ACL verification passed. Only metadata reservations implemented, not actual file storage or jobs. F3.2 storage/verification boundary next; queue, UI and live integration gates remain open. F4 blocked. See DEVELOPMENT_STATUS.md.
