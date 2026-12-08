@@ -44,6 +44,19 @@ void main(){
       await tester.tap(find.byKey(const ValueKey('blueprint_analytics')));
       await tester.pumpAndSettle();
       expect(find.text('Trusted metrics'),findsOneWidget);
+      for(final entry in <String,String>{
+        'automation':'Scheduled ingestion',
+        'intelligence':'Ask BusinessPilot',
+        'hub':'Universal upload',
+      }.entries){
+        final choice=find.byKey(ValueKey('blueprint_${entry.key}'));
+        await tester.ensureVisible(choice);
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+        expect(find.text(entry.value),findsOneWidget);
+        expect(find.textContaining('Design blueprint only'),findsOneWidget);
+        expect(tester.takeException(),isNull);
+      }
       expect(tester.takeException(),isNull);
     });
   }
