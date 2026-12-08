@@ -243,3 +243,12 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 ## Source-aware XLSX date review CI checkpoint — 2026-12-08
 - Verified GitHub Actions **passed** both checks for source/test commit `7278704c`: runs `48008623153` and `48008616628`. That commit includes date-evidence reader, VAT worksheet attachment, XLSX period-review UI, read-only original cell evidence display and unit regression tests. The subsequent `0edbe8c4` commit only updated this progress report.
 - Target local Flutter SDK (Dart 3.7.2), representative October workbook user acceptance and server-enforced reporting period declarations remain unverified. Do not call the date workflow production-ready.
+
+## Revised platform foundation / F1 — 2026-12-08
+- User approved restructuring the long-term BusinessPilot architecture around Data Hub → Data Doctor → approved versions → Trusted Analytics → Automation and Intelligence, using Python/pandas and scalable workers **in later gated milestones**. Quality/reconciliation/tenant isolation remain non-negotiable.
+- **Isolated F1 branch:** `feature/foundation-f1-platform-blueprint`, branched from `feature/049-universal-data-profiling`; no merges.
+- New `docs/FOUNDATION_MILESTONES.md` defines sequential F1–F7, acceptance and rollback requirements. F1 is a *read-only product structure and premium UI blueprint*, not a new ingestion backend.
+- Flutter page `lib/features/home/platform_blueprint_page.dart` previews Data Hub, Data Doctor, Analytics, Automation, and Intelligence using explicit non-live illustrative text. Premium workspace nav exposes **Platform Blueprint**; original upload and accounting flows are unchanged.
+- Added 360/768/1280px Flutter widget checks in `test/platform_blueprint_page_test.dart`. GitHub Flutter Actions workflow extended to the isolated branch to obtain CI results. **Latest analyzer/tests pending** until the branch-head workflow completes; manual web/mobile visual acceptance also pending.
+- No Python worker, no SQL/storage changes, no production deployment, no genuine accounting changes. The previous 67-row October VAT date anomaly is still held for original-source verification and owner-approved audited repair.
+- **Next step remains F1 QA**, not F2. Do not claim F1 passed until GitHub CI and actual UI acceptance are complete. Previous Milestone 1 UX sign-off remains pending; this branch is for the user's revised visual approval.
