@@ -269,3 +269,7 @@ Finish checks for latest CI and user-facing staging workflow; then implement cor
 - Reviewed 57 other Dart source/test files in lib and test (including core theme). No runtime or test reference to LegacyHomePage was found; business_gate.dart imports home_page.dart for the active HomePage export. The legacy file's only other public class was LegacyHomePage; its section enum and state were private.
 - Commit 6810049c: remove the unreachable 6,478-line legacy dashboard, leaving a two-line stable export facade. No other import, correction, POS, security, migration, or financial logic was deleted. Commit 91938a43 corrects the active shell documentation. Rollback: revert 6810049c and 91938a43 on this feature branch if necessary; original source remains in the predecessor commits and original feature/049-universal-data-profiling branch.
 - Latest CI for changes is not yet verified. No production merge/deployment, no database operations and no financial modifications were made. Manual F1 visual approval and original UX acceptance remain open; do not advance to F2 or mark F1 complete.
+
+## F1 local analyzer follow-up — 2026-12-08
+- User reported exactly one local analyzer info diagnostic: curly_braces_in_flow_control_structures in excel_date_evidence.dart at 83:61.
+- Commit 39b4813d encloses the existing multiline guard's continue statement in braces; condition and data behavior are unchanged. No database operations or new milestone work. Local analyzer rerun and CI at the updated code revision remain pending.
