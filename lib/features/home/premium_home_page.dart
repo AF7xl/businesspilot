@@ -4,8 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/pilot_ui.dart';
 import '../uploads/data_upload_center.dart';
+import 'platform_blueprint_page.dart';
 
-enum WorkspacePage { overview, data, settings }
+enum WorkspacePage { overview, data, blueprint, settings }
 
 typedef OverviewReader = Future<Map<String,dynamic>> Function();
 
@@ -181,6 +182,7 @@ class _HomePageState extends State<HomePage> {
                         key:ValueKey('upload_$_businessId'),
                         businessId:_businessId,
                       ),
+                      WorkspacePage.blueprint=>const PlatformBlueprintPage(),
                       WorkspacePage.settings=>_settings(),
                     },
                   ),
@@ -262,6 +264,8 @@ class _HomePageState extends State<HomePage> {
         _nav(WorkspacePage.overview,Icons.space_dashboard_outlined,
           'Business Overview'),
         _nav(WorkspacePage.data,Icons.cloud_upload_outlined,'Data Workspace'),
+        _nav(WorkspacePage.blueprint,Icons.architecture_outlined,
+          'Platform Blueprint'),
         const Spacer(),
         const Padding(
           padding:EdgeInsets.symmetric(horizontal:24),
@@ -324,6 +328,7 @@ class _HomePageState extends State<HomePage> {
         Text(switch(_page){
           WorkspacePage.overview=>'Business Overview',
           WorkspacePage.data=>'Data Workspace',
+          WorkspacePage.blueprint=>'Platform Blueprint',
           WorkspacePage.settings=>'Settings',
         },style:Theme.of(context).textTheme.titleMedium),
         const Spacer(),
