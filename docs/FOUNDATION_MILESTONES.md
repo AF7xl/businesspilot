@@ -1,26 +1,26 @@
 # BusinessPilot — Revised Foundation Milestones
-Date: 2026-12-08 · Status: Proposed platform architecture; only F1 implementation in progress.
+Date: 2026-12-08 · Status: F1 design accepted; only F2 implementation in progress.
 
 ## Product promise
 BusinessPilot is a scalable, source-independent business data intelligence SaaS, NOT an expense-tracking app with optional charts. Customer experience: **Upload → Data Doctor → Approved Data → Trusted Analytics → Automation & Intelligence**. Never claim uncertain financial data is verified.
 
 ## Delivery constraints
-- One verified milestone at a time; current scoped implementation **F1** only.
-- Existing Milestone 1 responsive acceptance has not yet been signed off. F1 is a limited *foundation design/UX review* on a new branch, not authorization to begin Python backend work.
+- One verified milestone at a time; current scoped implementation **F2** only.
+- F1 design direction is owner accepted and responsive automated checks passed; real-device/browser QA remains a pilot requirement. F2 is contracts and architecture, not authorization to begin Python processing or ingestion implementation.
 - December 20, 2026 is a controlled design-partner pilot target, not a commitment to ship all platform capabilities.
 - Production database, genuine financial records, staging 67-row NEWVAT.xlsx posting, and current POS credentials MUST remain untouched.
 - All future services require isolation by business ID, RLS/least privilege, job provenance, financial reconciliation, auditability and rollback tests.
 
 ## Foundation milestones — sequential, separate approvals
 
-### F1 — Product Structure and Premium UI Blueprint [ACTIVE]
+### F1 — Product Structure and Premium UI Blueprint [DESIGN ACCEPTED / CI PASSED]
 **Scope:** Document user journey and major modules, create responsive read-only interactive Flutter blueprint. Reuse existing premium theme. No new ingestion, approvals, analytics or accounting writes.
 **Preview flow:** Business Overview → Platform Blueprint → Data Hub / Data Doctor / Analytics / Automation / Intelligence. Prominent preview-only banner; module descriptions are future-state designs.
 **Deliverables:** `lib/features/home/platform_blueprint_page.dart`, navigation entry in existing premium shell, mobile/tablet/desktop widget tests, status log.
 **Acceptance:** analyzer and Flutter tests green; verify 360/768/1280px; navigate to every preview module; no false live financial values; manual responsive visual acceptance on staging/local. No production merge.
 **Rollback:** revert UI navigation and new widget file in isolated branch; no database rollback required.
 
-### F2 — Product & Data Contracts [BLOCKED until F1 accepted]
+### F2 — Product & Data Contracts [ACTIVE]
 Specify versioned source file identities, dataset/row identifiers, canonical types, per-field uncertainties, approval states, traceable rules/decisions, analytics eligibility and job contracts. Review existing schema and reconcile duplicates before new migrations.
 **Acceptance:** reviewed API/data contract and isolation/permission threat model, plus fixtures and contract tests.
 
@@ -70,3 +70,6 @@ See `docs/DEVELOPMENT_STATUS.md`: source-aware VAT date checks exist on `feature
 - Supersedes the earlier LegacyHomePage deletion-candidate note: 57 other Dart files in lib/test were scanned. The only actual home_page.dart consumer is business_gate.dart, requiring the premium HomePage export. Commit 6810049c removes the unreachable legacy dashboard and retains that export. Git rollback: revert 6810049c and shell comment commit 91938a43 if needed. No schema or ledger changes.
 - Initial run 48027678858: 123 passing, 2 failing widget tests because the blueprint lacked a visible mobile/tablet heading. Commit e8e434ca adds the heading; CI run 48028161742 succeeded. Latest full cleanup checks and manual visual acceptance still required.
 - F1 remains active. F2 must not begin before acceptance.
+
+## F2 handoff — 2026-12-08
+Owner explicitly accepted F1's design and requested F2, with a more attractive premium visual direction. F1 checks passed at a0f98b23 (run 48031584130); residual browser/device QA stays on the pilot checklist. Active branch: feature/foundation-f2-data-contracts. Architecture and first assessment schema: docs/F2_ARCHITECTURE_AND_CONTRACTS.md. F2 is not complete; remaining contracts, threat-model review and CI must pass before F3. Historical F1 notes above describe their original status and are superseded by this checkpoint.
