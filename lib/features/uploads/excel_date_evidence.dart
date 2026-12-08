@@ -80,7 +80,9 @@ Map<String,ExcelDateCellEvidence> readExcelDateEvidence(
     final raw=value.first.innerText.trim();
     // Only date-like formatted cells or ISO-date typed cells are retained.
     if(type!='d' &&
-       !(RegExp(r'd',caseSensitive:false).hasMatch(format)))continue;
+       !(RegExp(r'd',caseSensitive:false).hasMatch(format))){
+      continue;
+    }
     evidence[ref]=ExcelDateCellEvidence(
       reference:ref,rawValue:raw,numberFormat:format,sourceType:type);
   }
