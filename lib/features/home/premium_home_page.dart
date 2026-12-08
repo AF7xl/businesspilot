@@ -10,9 +10,8 @@ enum WorkspacePage { overview, data, blueprint, settings }
 
 typedef OverviewReader = Future<Map<String,dynamic>> Function();
 
-/// Customer workspace. Legacy POS and testing controls are intentionally not
-/// reachable from this shell. The old workflow is preserved in LegacyHomePage
-/// for investigation and future development only.
+/// Supported customer workspace. Obsolete developer-only dashboard controls
+/// were removed from the F1 branch; their historical source remains in Git.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
